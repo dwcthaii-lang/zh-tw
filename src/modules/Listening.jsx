@@ -17,6 +17,8 @@ const dialogCtx = (sit) => `${sit.titleVi} (${sit.title || ''}). Speakers: ${Obj
 import { markHeard } from '../lib/srs'
 import { aiEnabled, gradeSummary } from '../lib/ai'
 import { useHotkeys } from '../lib/hotkeys'
+import { HandwriteInput } from '../components/HandwritePad'
+import { hanziCandidates } from './Hanzi'
 import { useMic, MicButton, LiveTranscript, TypeFallback } from '../components/Mic'
 import { GradeView } from '../components/GradeView'
 import { Elapsed } from '../components/Elapsed'
@@ -244,7 +246,9 @@ function GapStep({ sit, settings, playAll, stop, playingLine, onNext }) {
   const [active, setActive] = useState(gaps[0]?.key)
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [pad, setPad] = useState(false)
   const inputs = useRef({})
+  const padCands = useMemo(() => [...gaps.flatMap((g) => [...g.text]), ...hanziCandidates().map((c) => c.ch)].filter(isHan), [gaps])
 
   const play = async () => {
     if (busy) return
@@ -321,7 +325,14 @@ function GapStep({ sit, settings, playAll, stop, playingLine, onNext }) {
         <div className="card flex flex-col sm:flex-row items-center gap-4">
           <MicButton mic={mic} size="sm" label="Nói vào ô đang chọn" />
           <div className="flex-1"><LiveTranscript mic={mic} /></div>
+          <button className="btn-ghost" onClick={() => setPad(!pad)}>✍️ {pad ? 'Ẩn viết tay' : 'Viết tay'}</button>
           <button className="btn-primary" disabled={!allFilled} onClick={() => setChecked(true)}>Kiểm tra</button>
+        </div>
+      )}
+      {!checked && pad && (
+        <div className="mt-3">
+          <HandwriteInput candidates={padCands} onClose={() => setPad(false)} onPick={(ch) => active && setVals((v) => ({ ...v, [active]: (v[active] || '') + ch }))} />
+          <div className="mt-1 text-xs text-slate-500">Chữ chọn được chèn vào ô đang chọn (viền xanh). Bấm vào ô khác để đổi chỗ điền.</div>
         </div>
       )}
 

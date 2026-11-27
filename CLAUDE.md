@@ -11,6 +11,11 @@ Dự án được tách từ app tiếng Anh `eng-`, nên phần máy (SRS, ôn 
 4. Ưu tiên ôn trước, giới hạn số bài mới mỗi ngày.
 Riêng chữ Hán (luyện viết) có lịch Leitner riêng trong `state.hanzi` (`src/modules/Hanzi.jsx`), đã gộp vào trang Ôn tập và số đếm.
 
+## Viết tay chữ Hán
+- `src/lib/handwriting.js`: tải nét mẫu (hanzi-writer-data), chấm nét tự do (ghép nét bằng Hungarian → sai thứ tự, ngược chiều, thiếu, thừa, lệch hình), nhận diện qua Google Input Tools (zh_TW) và tự lùi về so nét mẫu với các chữ đã học khi không có mạng.
+- `src/components/HandwritePad.jsx`: `DrawPad` (ô 田字格 trống), `HandwriteInput` (bàn viết tay chèn chữ vào ô nhập, có ở `TypeFallback` nên dùng được trong thẻ nói, lộ trình, nghe chép, nhập vai; thêm ở bài nghe điền chỗ trống và Kho từ vựng).
+- Luyện viết: xem nét → tô → **ô trống tự viết cả chữ rồi Chấm** (kèm ô pinyin tuỳ chọn). Ôn tập chỉ có ô trống.
+
 ## Lớp tiếng Trung
 - `src/lib/zh.js`: pinyin (pinyin-pro, tra trên bản giản thể do opencc chuyển sang để đọc đa âm chính xác hơn), 注音, chuyển giản thể, tách âm tiết. Cách đọc riêng của Đài Loan sửa trong `customPinyin`.
 - `src/lib/text.js`: chấm điểm theo **âm tiết pinyin bỏ thanh**, nên chữ đồng âm do mic nghe nhầm vẫn được tính đúng, và người học gõ pinyin cũng được.

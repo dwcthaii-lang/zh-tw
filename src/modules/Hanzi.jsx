@@ -10,6 +10,8 @@ import { annotate, numToZhuyin, isHan, toSimplified } from '../lib/zh'
 import { useHotkeys } from '../lib/hotkeys'
 import { PageHeader, Progress } from '../components/ui'
 import { Zh } from '../components/Zh'
+import { DrawPad, StrokeOrderDemo, Legend, gradeNotes, matchRecognized } from '../components/HandwritePad'
+import { loadChar, gradeStrokes, recognize, checkPinyin } from '../lib/handwriting'
 
 const INTERVALS = [1, 2, 4, 7, 15, 30]
 const BATCH = 5
@@ -149,85 +151,75 @@ function Session({ items, review, onExit }) {
   )
 }
 
-// Các bước: watch (xem nét) → trace (tô theo mẫu) → free (tự viết). Ôn tập: chỉ free.
+// Các bước (chữ mới): watch (xem nét chạy) → trace (tô theo nét mờ) → free (ô trống, tự viết rồi chấm).
+// Ôn tập: chỉ free. Ô trống: vẽ cả chữ bằng chuột/ngón tay → máy nhận diện chữ + chấm thứ tự, chiều, hình dạng nét.
 function WriteCard({ item, review, onDone }) {
   const box = useRef(null)
-  const writer = useRef(null)
   const [step, setStep] = useState(review ? 'free' : 'watch')
-  const [mistakes, setMistakes] = useState(0)
-  const [assisted, setAssisted] = useState(false)
-  const [done, setDone] = useState(null)
   const [noData, setNoData] = useState(false)
-  const [round, setRound] = useState(0)
+  const [assisted, setAssisted] = useState(false)
+  const [res, setRes] = useState(null) // kết quả chấm ô trống
   const ann = annotate(item.word).find((a) => a.ch === item.ch) || annotate(item.ch)[0]
   const simp = toSimplified(item.ch)
   const size = Math.min(300, typeof window !== 'undefined' ? window.innerWidth - 64 : 300)
+  const hidden = review && !res
 
+  // Bước xem / tô: dùng Hanzi Writer như cũ
   useEffect(() => {
-    if (!box.current) return
+    if (step === 'free' || !box.current) return
     box.current.innerHTML = ''
     const w = HanziWriter.create(box.current, item.ch, {
-      width: size, height: size, padding: 12, showCharacter: false, showOutline: step !== 'free',
+      width: size, height: size, padding: 12, showCharacter: false, showOutline: true,
       strokeColor: '#4338ca', outlineColor: '#e2e8f0', drawingColor: '#0f172a', highlightColor: '#f59e0b',
-      strokeAnimationSpeed: 1.2, delayBetweenStrokes: 250, showHintAfterMisses: step === 'free' ? 3 : 1, drawingWidth: 22,
+      strokeAnimationSpeed: 1.2, delayBetweenStrokes: 250, showHintAfterMisses: 1, drawingWidth: 22,
       onLoadCharDataError: () => setNoData(true),
     })
-    writer.current = w
     if (step === 'watch') w.loopCharacterAnimation?.() ?? w.animateCharacter()
-    else {
-      w.quiz({
-        onMistake: (d) => { if (step === 'free') { setMistakes((m) => m + 1); if (d.mistakesOnStroke >= 3) setAssisted(true) } },
-        onComplete: (sum) => {
-          if (step === 'trace') setTimeout(() => setStep('free'), 600)
-          else setDone({ mistakes: sum.totalMistakes })
-        },
-      })
-    }
+    else w.quiz({ onComplete: () => setTimeout(() => setStep('free'), 600) })
     return () => { try { w.cancelQuiz?.() } catch {} ; if (box.current) box.current.innerHTML = '' }
-  }, [step, item.ch, round])
+  }, [step, item.ch])
 
   useEffect(() => { speak(item.word, { rate: 0.8 }) }, [item.word])
-  const finish = () => onDone({ mistakes: done ? done.mistakes : mistakes, assisted })
-  useHotkeys({ r: () => speak(item.word, { rate: 0.8 }), Enter: () => { if (done) finish(); else if (step === 'watch') setStep('trace') } })
+  const finish = () => onDone({ mistakes: res ? res.mistakes : 5, assisted })
+  useHotkeys({ r: () => speak(item.word, { rate: 0.8 }), Enter: () => { if (res) finish(); else if (step === 'watch') setStep('trace') } })
 
   return (
     <div className="grid gap-4 md:grid-cols-[1fr_auto]">
       <div className="card space-y-3">
         <div className="flex items-center gap-3">
-          <span className="zh text-5xl font-semibold">{review && !done ? '？' : item.ch}</span>
+          <span className="zh text-5xl font-semibold">{hidden ? '？' : item.ch}</span>
           <div>
-            <div className="text-lg"><b className="text-indigo-700">{ann?.py}</b> <span className="text-teal-700">{ann?.num && numToZhuyin(ann.num)}</span></div>
-            {simp !== item.ch && <div className="text-xs text-amber-700">Giản thể: {simp}</div>}
+            {(!hidden || step !== 'free') ? (
+              <div className="text-lg"><b className="text-indigo-700">{ann?.py}</b> <span className="text-teal-700">{ann?.num && numToZhuyin(ann.num)}</span></div>
+            ) : <div className="text-sm text-slate-500">Nghe 🔊 và nhìn nghĩa để nhớ chữ</div>}
+            {!hidden && simp !== item.ch && <div className="text-xs text-amber-700">Giản thể: {simp}</div>}
           </div>
           <button className="btn-ghost ml-auto" onClick={() => speak(item.word, { rate: 0.8 })}>🔊 <span className="kbd">R</span></button>
         </div>
         <div className="rounded-xl bg-slate-50 p-3">
           <div className="text-sm text-slate-500">Trong từ:</div>
-          <div className="text-2xl">{review && !done ? <span className="zh">{[...item.word].map((c, k) => <span key={k} className={c === item.ch ? 'text-rose-500' : ''}>{c === item.ch ? '＿' : c}</span>)}</span> : <Zh text={item.word} />}</div>
+          <div className="text-2xl">{hidden ? <span className="zh">{[...item.word].map((c, k) => <span key={k} className={c === item.ch ? 'text-rose-500' : ''}>{c === item.ch ? '＿' : c}</span>)}</span> : <Zh text={item.word} />}</div>
           <div className="text-slate-600">{item.vi}</div>
         </div>
         <div className="text-sm">
           {step === 'watch' && <>① <b>Xem thứ tự nét</b> chạy vài lần, viết nhẩm theo bằng ngón tay.</>}
           {step === 'trace' && <>② <b>Tô theo nét mờ</b> – vẽ từng nét theo đúng thứ tự. Sai nét sẽ không được tính.</>}
-          {step === 'free' && !done && <>③ <b>Tự viết không nhìn mẫu.</b> Sai 3 lần một nét thì máy gợi ý (tính là có trợ giúp).</>}
-          {done && <span className={done.mistakes <= 1 && !assisted ? 'text-emerald-700 font-semibold' : 'text-amber-700 font-semibold'}>{done.mistakes <= 1 && !assisted ? '✅ Viết chuẩn!' : `Xong · ${done.mistakes} lỗi${assisted ? ' (có gợi ý)' : ''} – chữ này sẽ quay lại sớm`}</span>}
+          {step === 'free' && !res && <>③ <b>Ô trống: tự viết cả chữ</b> bằng chuột/ngón tay, đúng thứ tự nét, rồi bấm <b>Chấm</b>. Máy sẽ đọc chữ bạn viết và chỉ ra nét sai thứ tự, ngược chiều, thiếu hoặc thừa.</>}
         </div>
         <div className="flex flex-wrap gap-2">
           {step === 'watch' && <button className="btn-primary" onClick={() => setStep('trace')}>Tôi đã xem → Tô theo <span className="kbd !bg-indigo-500 !text-white !border-indigo-400">Enter</span></button>}
-          {step !== 'watch' && !done && <button className="btn-ghost" onClick={() => { setAssisted(true); writer.current?.animateCharacter() }}>💡 Xem lại nét (tính là gợi ý)</button>}
-          {done && <button className="btn-primary" onClick={finish}>Tiếp <span className="kbd !bg-indigo-500 !text-white !border-indigo-400">Enter</span></button>}
-          {done && <button className="btn-ghost" onClick={() => { setDone(null); setMistakes(0); setStep('free'); setRound((r) => r + 1) }}>✍️ Viết lại</button>}
+          {step === 'watch' && <button className="btn-ghost" onClick={() => setStep('free')}>Bỏ qua, viết luôn vào ô trống</button>}
+          {step === 'trace' && <button className="btn-ghost" onClick={() => setStep('free')}>Sang ô trống →</button>}
         </div>
       </div>
-      <div className="card flex flex-col items-center justify-center !p-3">
-        {noData ? (
+      <div className="card flex flex-col items-center justify-start !p-3">
+        {step === 'free' ? (
+          <FreeWrite item={item} ann={ann} size={size} assisted={assisted} onHint={() => setAssisted(true)} result={res} onResult={setRes} onNext={finish} onRetry={() => setRes(null)} />
+        ) : noData ? (
           <div className="flex flex-col items-center gap-3 p-4 text-center" style={{ width: size }}>
             <div className="zh text-8xl">{item.ch}</div>
-            <div className="text-sm text-slate-500">Không tải được dữ liệu nét (kiểm tra mạng). Hãy viết ra giấy rồi tự chấm:</div>
-            <div className="flex gap-2">
-              <button className="btn-primary" onClick={() => onDone({ mistakes: 0, assisted: false })}>👍 Viết đúng</button>
-              <button className="btn-ghost" onClick={() => onDone({ mistakes: 5, assisted: true })}>👎 Chưa đúng</button>
-            </div>
+            <div className="text-sm text-slate-500">Không tải được dữ liệu nét (kiểm tra mạng). Bạn vẫn có thể sang ô trống để viết.</div>
+            <button className="btn-primary" onClick={() => setStep('free')}>Sang ô trống</button>
           </div>
         ) : (
           <div className="relative" style={{ width: size, height: size }}>
@@ -242,6 +234,95 @@ function WriteCard({ item, review, onDone }) {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+const REC_TEXT = {
+  exact: () => ['✓', 'text-emerald-700', 'Máy đọc đúng chữ này'],
+  close: (g) => ['≈', 'text-amber-700', `Máy đọc ra ${g} trước, chữ của bạn nằm trong các khả năng – viết rõ nét hơn`],
+  simplified: (g) => ['!', 'text-amber-700', `Bạn viết dạng giản thể ${g}, cần viết phồn thể`],
+  wrong: (g) => ['✗', 'text-rose-700', `Máy đọc thành ${g} – chưa giống chữ cần viết`],
+  unknown: () => ['?', 'text-slate-500', 'Không nhận diện được (mất mạng?) – chỉ chấm theo nét mẫu'],
+}
+
+function FreeWrite({ item, ann, size, assisted, onHint, result, onResult, onNext, onRetry }) {
+  const [strokes, setStrokes] = useState([])
+  const [py, setPy] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [showDemo, setShowDemo] = useState(false)
+  const pyRef = useRef(null)
+
+  const grade = async () => {
+    if (!strokes.length || busy) return
+    setBusy(true)
+    const others = hanziCandidates().map((c) => c.ch).filter((c) => c !== item.ch).slice(0, 120)
+    const [d, rec] = await Promise.all([loadChar(item.ch), recognize(strokes, size, size, [item.ch, ...others])])
+    const g = d ? gradeStrokes(strokes, d, { size }) : null
+    let m = matchRecognized(item.ch, rec.chars)
+    if (rec.source === 'local' && m.status !== 'exact') m = g?.looksRight ? { status: 'exact' } : m.status === 'wrong' ? m : { status: 'unknown' }
+    const pyRes = py.trim() ? checkPinyin(py, ann?.num) : null
+    const mistakes = (g ? g.mistakes : 0) + ({ wrong: 3, simplified: 2, close: 1 }[m.status] || 0) + (pyRes && !pyRes.tone ? 1 : 0) + (!g && m.status === 'unknown' ? 5 : 0)
+    onResult({ grade: g, rec: m, chars: rec.chars, source: rec.source, py: pyRes, mistakes })
+    setBusy(false)
+  }
+
+  const retry = () => { setStrokes([]); setPy(''); setShowDemo(false); onRetry() }
+  useHotkeys({
+    Enter: () => { if (!result && document.activeElement !== pyRef.current) grade() },
+    Backspace: () => { if (!result && document.activeElement !== pyRef.current) setStrokes((s) => s.slice(0, -1)) },
+  })
+
+  const r = result
+  const pass = r && r.mistakes <= 1 && !assisted
+  const [icon, cls, recMsg] = r ? REC_TEXT[r.rec.status](r.rec.got) : []
+  const notes = r ? gradeNotes(r.grade) : []
+
+  return (
+    <div className="flex w-full flex-col items-center gap-3" style={{ maxWidth: Math.max(size, 320) }}>
+      <DrawPad size={size} strokes={strokes} onChange={setStrokes} grade={r?.grade} disabled={!!r} />
+      {!r && (
+        <>
+          <div className="flex w-full flex-wrap items-center gap-2">
+            <button className="btn-ghost !px-2.5" disabled={!strokes.length} onClick={() => setStrokes(strokes.slice(0, -1))} title="Xoá nét cuối (Backspace)">↶ Xoá nét</button>
+            <button className="btn-ghost !px-2.5" disabled={!strokes.length} onClick={() => setStrokes([])}>🗑 Xoá hết</button>
+            <span className="ml-auto text-xs text-slate-400">{strokes.length} nét</span>
+          </div>
+          <input ref={pyRef} className="input" value={py} onChange={(e) => setPy(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); grade() } }} placeholder="Pinyin (tuỳ chọn), vd: wo3 hoặc wǒ" />
+          <div className="flex w-full flex-wrap gap-2">
+            <button className="btn-primary flex-1" disabled={!strokes.length || busy} onClick={grade}>{busy ? 'Đang chấm…' : <>✔ Chấm <span className="kbd !bg-indigo-500 !text-white !border-indigo-400">Enter</span></>}</button>
+            <button className="btn-ghost" onClick={() => { onHint(); setShowDemo(true) }}>💡 Xem mẫu</button>
+          </div>
+          {showDemo && <div className="flex items-center gap-2 text-xs text-amber-700"><StrokeOrderDemo ch={item.ch} size={110} /> Đã xem mẫu: lượt này tính là có gợi ý.</div>}
+        </>
+      )}
+      {r && (
+        <div className="w-full space-y-2 text-sm">
+          <div className={`text-base font-semibold ${pass ? 'text-emerald-700' : 'text-amber-700'}`}>
+            {pass ? '✅ Viết chuẩn!' : `Cần luyện thêm · ${r.mistakes} lỗi${assisted ? ' (có xem mẫu)' : ''}`}
+            {r.grade && <span className="ml-2 text-xs font-normal text-slate-500">độ giống nét mẫu {r.grade.score}/100</span>}
+          </div>
+          <div className={cls}><b>{icon}</b> {recMsg}{r.chars?.length > 1 && r.source === 'online' && <span className="text-xs text-slate-400"> · máy đoán: <span className="zh">{r.chars.slice(0, 5).join(' ')}</span></span>}</div>
+          {r.grade && (
+            <div>
+              <div className={r.grade.wrongOrder || r.grade.backwards || r.grade.missing.length || r.grade.extra ? 'text-amber-700' : 'text-emerald-700'}>
+                {r.grade.wrongOrder || r.grade.backwards || r.grade.missing.length || r.grade.extra ? <b>Thứ tự nét (筆順):</b> : <b>✓ Đúng số nét, đúng thứ tự và chiều nét</b>}
+              </div>
+              {notes.length > 0 && <ul className="ml-4 list-disc text-slate-700">{notes.slice(0, 6).map((n, i) => <li key={i}>{n}</li>)}{notes.length > 6 && <li>… và {notes.length - 6} lỗi khác</li>}</ul>}
+            </div>
+          )}
+          {r.py && <div className={r.py.tone ? 'text-emerald-700' : 'text-amber-700'}>Pinyin: {r.py.tone ? '✓ đúng' : r.py.syl ? '≈ đúng âm, sai thanh' : '✗ sai'} → <b>{ann?.py}</b> <span className="text-teal-700">{ann?.num && numToZhuyin(ann.num)}</span></div>}
+          <Legend />
+          <div className="flex items-center gap-3">
+            <StrokeOrderDemo ch={item.ch} size={110} />
+            <div className="text-xs text-slate-500">Thứ tự nét đúng của <span className="zh text-base">{item.ch}</span>. So với số thứ tự trên chữ bạn viết.</div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-primary" onClick={onNext}>Tiếp <span className="kbd !bg-indigo-500 !text-white !border-indigo-400">Enter</span></button>
+            <button className="btn-ghost" onClick={retry}>✍️ Viết lại</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

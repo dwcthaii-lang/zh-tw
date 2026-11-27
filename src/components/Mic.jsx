@@ -3,6 +3,8 @@ import { getState } from '../lib/store'
 import { useSpeechRecognition } from '../lib/speech'
 import { useHoldToTalk } from '../lib/hotkeys'
 import { stopSpeaking } from '../lib/speech'
+import { HandwriteInput } from './HandwritePad'
+import { isHan } from '../lib/zh'
 
 // Hook dùng micro: giữ Space hoặc giữ nút để nói; thả ra -> onFinal(text)
 export function useMic({ onFinal, enabled = true, onStart } = {}) {
@@ -83,14 +85,29 @@ export function TypeFallback({ onSubmit, placeholder = 'Hoặc gõ câu trả l�
     }, 60)
     return () => clearTimeout(t)
   }, [])
+  const [pad, setPad] = useState(false)
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (v.trim()) { onSubmit(v.trim()); setV(''); e.target.querySelector('input')?.blur() }
-      }}
-    >
-      <input ref={ref} data-talk className="input" value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} />
-    </form>
+    <div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (v.trim()) { onSubmit(v.trim()); setV(''); setPad(false); e.target.querySelector('input')?.blur() }
+        }}
+      >
+        <input ref={ref} data-talk className="input" value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} />
+        <button type="button" className="btn-ghost !px-2.5" title="Viết tay chữ Hán" onClick={() => setPad(!pad)}>✍️</button>
+        {pad && v.trim() && <button className="btn-primary !px-3">Gửi</button>}
+      </form>
+      {pad && (
+        <div className="mt-2">
+          <HandwriteInput
+            candidates={Object.values(getState().vocab || {}).flatMap((x) => [...String(x.en)]).filter(isHan)}
+            onClose={() => setPad(false)}
+            onPick={(ch) => setV((s) => s + ch)}
+          />
+        </div>
+      )}
+    </div>
   )
 }

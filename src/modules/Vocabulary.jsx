@@ -1,5 +1,7 @@
 // Kho từ vựng + trạng thái SRS
 import { Zh } from '../components/Zh'
+import { HandwriteInput } from '../components/HandwritePad'
+import { isHan } from '../lib/zh'
 import { useMemo, useState } from 'react'
 import { useStore, update } from '../lib/store'
 import { STAGES, isDue, MASTERY_DAYS, vocabId } from '../lib/srs'
@@ -15,6 +17,7 @@ export default function Vocabulary() {
   const [q, setQ] = useState('')
   const [form, setForm] = useState({ en: '', vi: '', example: '' })
   const [open, setOpen] = useState(null)
+  const [pad, setPad] = useState(false)
 
   const list = useMemo(() => {
     let l = Object.values(vocab)
@@ -46,7 +49,8 @@ export default function Vocabulary() {
         <input className="input" placeholder="Từ tiếng Trung, chữ phồn thể (vd: 晶圓)" value={form.en} onChange={(e) => setForm({ ...form, en: e.target.value })} />
         <input className="input" placeholder="Nghĩa tiếng Việt" value={form.vi} onChange={(e) => setForm({ ...form, vi: e.target.value })} />
         <input className="input" placeholder="Câu ví dụ / ngữ cảnh (tuỳ chọn)" value={form.example} onChange={(e) => setForm({ ...form, example: e.target.value })} />
-        <button className="btn-primary">+ Thêm</button>
+        <div className="flex gap-2"><button type="button" className="btn-ghost" title="Viết tay chữ Hán" onClick={() => setPad(!pad)}>✍️</button><button className="btn-primary">+ Thêm</button></div>
+        {pad && <div className="sm:col-span-4"><HandwriteInput candidates={Object.values(vocab).flatMap((v) => [...v.en]).filter(isHan)} onClose={() => setPad(false)} onPick={(ch) => setForm((f) => ({ ...f, en: f.en + ch }))} /></div>}
       </form>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {filters.map(([k, l]) => (
