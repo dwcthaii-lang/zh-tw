@@ -43,6 +43,12 @@ function resample(pts, n = 24) {
 }
 
 // Đưa cả chữ về khung [0,1] theo cạnh dài nhất, căn giữa → không phụ thuộc viết to/nhỏ, lệch trái/phải
+function normParams(strokes) {
+  const all = strokes.flat()
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  all.forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) })
+  return { s: Math.max(x1 - x0, y1 - y0, 1e-6), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }
+}
 function normalize(strokes) {
   const all = strokes.flat()
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
@@ -147,13 +153,133 @@ export function gradeStrokes(userStrokes, data, { size = 0 } = {}) {
   const extra = strokes.filter((s) => s.target == null)
   const shapeScore = matched.reduce((t, s) => t + Math.max(0, Math.min(1, 1 - (s.cost - GOOD) / (UNMATCHED - GOOD))), 0) / m
   const score = Math.max(0, Math.round(100 * shapeScore - 8 * extra.length - 5 * wrongOrder.length - 4 * backwards.length))
+  const beauty = assessBeauty(U, T, matched, m, size)
   return {
+    beauty, paths: data.strokes,
     strokes, missing, expected: m, drawn: n, score,
     wrongOrder: wrongOrder.length, backwards: backwards.length, poor: poor.length, extra: extra.length,
     mistakes: missing.length + extra.length + wrongOrder.length + backwards.length + poor.length,
     // Chữ coi là "giống" khi đủ nét gần đúng và điểm hình dạng tạm ổn
     looksRight: missing.length <= Math.max(0, Math.floor(m / 8)) && extra.length <= 1 && score >= 55,
   }
+}
+
+// ───── Độ đẹp: hình dáng từng nét + bố cục cả chữ ─────
+const arcLen = (s) => s.reduce((t, p, i) => (i ? t + dist(s[i - 1], p) : 0), 0)
+const centroid = (s) => [s.reduce((t, p) => t + p[0], 0) / s.length, s.reduce((t, p) => t + p[1], 0) / s.length]
+const clamp01 = (x) => Math.max(0, Math.min(1, x))
+function bbox(strokes) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  strokes.flat().forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) })
+  return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }
+}
+// Độ lệch lớn nhất khỏi đường thẳng nối đầu–cuối (so với độ dài nét): nét ngang/sổ cần thẳng
+function bend(s) {
+  const a = s[0], b = s[s.length - 1]
+  const L = dist(a, b)
+  if (L < 1e-6) return 0
+  return Math.max(...s.map((p) => Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / L)) / L
+}
+const angleOf = (s) => Math.atan2(s[s.length - 1][1] - s[0][1], s[s.length - 1][0] - s[0][0])
+const angDiff = (a, b) => { let d = Math.abs(a - b) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return (d * 180) / Math.PI }
+
+function assessBeauty(U, T, matched, m, size) {
+  const nt = normalize(T).map((s) => resample(s, 32))
+  let nu = normalize(U).map((s) => resample(s, 32))
+  let align = null
+  // Căn chữ viết lên chữ mẫu bằng bình phương tối thiểu (tỉ lệ + tịnh tiến) trên các nét đã khớp,
+  // để một nét quá dài không làm cả chữ bị co lại khi so (nét sai sẽ lộ ra riêng)
+  if (matched.length) {
+    const P = [], Q = []
+    matched.forEach((s) => { const u = s.backwards ? [...nu[s.i]].reverse() : nu[s.i]; u.forEach((pt, k) => { P.push(pt); Q.push(nt[s.target][k]) }) })
+    const pc = centroid(P), qc = centroid(Q)
+    let num = 0, den = 0
+    P.forEach((pt, k) => { const ax = pt[0] - pc[0], ay = pt[1] - pc[1]; num += ax * (Q[k][0] - qc[0]) + ay * (Q[k][1] - qc[1]); den += ax * ax + ay * ay })
+    const sc = den > 1e-9 ? num / den : 1
+    nu = nu.map((st) => st.map(([x, y]) => [(x - pc[0]) * sc + qc[0], (y - pc[1]) * sc + qc[1]]))
+    // Phép biến đổi đưa chữ mẫu (hệ 1024, y xuống) lên đúng chỗ chữ viết trên ô vẽ: user = K·p + B
+    const pu = normParams(U), pt = normParams(T)
+    const K = pu.s / (sc * pt.s)
+    const B = (i, cT, cU) => (pu.s / sc) * (0.5 - qc[i] - cT / pt.s) + pu.s * (pc[i] - 0.5) + cU
+    align = { K, Bx: B(0, pt.cx, pu.cx), By: B(1, pt.cy, pu.cy) }
+  }
+  const notes = []
+  const per = matched.map((s) => {
+    let u = nu[s.i]
+    const t = nt[s.target]
+    if (s.backwards) u = [...u].reverse()
+    const lu = arcLen(resample(u, 7)), lt = arcLen(resample(t, 7)) // thưa điểm để tay run không làm nét 'dài' ra
+    const ratio = lu / Math.max(lt, 1e-3)
+    const tiny = lt < 0.1 // nét chấm/rất ngắn: chỉ xét vị trí
+    const ang = tiny ? 0 : angDiff(angleOf(u), angleOf(t))
+    const cu = centroid(u), ct = centroid(t)
+    const off = dist(cu, ct)
+    const bu = bend(u), bt = bend(t)
+    const wobbly = !tiny && bt < 0.06 && bu > 0.12 // mẫu thẳng mà viết cong/run
+    const k = s.target + 1
+    if (!tiny && ratio > 1.22) notes.push({ k, t: `Nét ${k} quá dài (gấp ${ratio.toFixed(1)} lần mẫu).` })
+    else if (!tiny && ratio < 0.8) notes.push({ k, t: `Nét ${k} quá ngắn (chỉ ${Math.round(ratio * 100)}% mẫu).` })
+    if (ang > 14) notes.push({ k, t: `Nét ${k} nghiêng lệch khoảng ${Math.round(ang)}°.` })
+    if (off > 0.065) {
+      const dx = cu[0] - ct[0], dy = cu[1] - ct[1]
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'sang phải' : 'sang trái') : (dy > 0 ? 'xuống dưới' : 'lên trên')
+      notes.push({ k, t: `Nét ${k} đặt lệch ${dir}.` })
+    }
+    if (wobbly) notes.push({ k, t: `Nét ${k} cần thẳng hơn.` })
+    return {
+      i: s.i, target: s.target, ratio, ang, off, wobbly,
+      len: tiny ? 1 : clamp01(1 - Math.abs(Math.log(ratio)) / Math.log(2)),
+      angle: tiny ? 1 : clamp01(1 - ang / 40),
+      pos: clamp01(1 - off / 0.2),
+      straight: wobbly ? 0.4 : 1,
+    }
+  })
+  const avg = (k) => (per.length ? per.reduce((t, p) => t + p[k], 0) / per.length : 0)
+  const coverage = per.length / m
+
+  // Bố cục cả chữ
+  const layout = []
+  const ub = bbox(U), tb = bbox(T)
+  const ar = Math.log(Math.max(ub.w, 1) / Math.max(ub.h, 1)) - Math.log(Math.max(tb.w, 1) / Math.max(tb.h, 1))
+  const aspect = clamp01(1 - Math.abs(ar) / Math.log(1.8))
+  if (ar > Math.log(1.25)) layout.push('Cả chữ bị bè ngang so với mẫu, thu hẹp chiều ngang lại.')
+  else if (ar < -Math.log(1.25)) layout.push('Cả chữ bị kéo dài dọc so với mẫu, nới rộng chiều ngang ra.')
+  let fill = 1, center = 1
+  if (size) {
+    const us = Math.max(ub.w, ub.h) / size, ts = Math.max(tb.w, tb.h) / 1024
+    const r = us / ts
+    fill = clamp01(1 - Math.max(0, 0.75 - r) / 0.45 - Math.max(0, r - 1.15) / 0.4)
+    if (r < 0.75) layout.push(`Chữ viết nhỏ (chiếm khoảng ${Math.round(r * 100)}% cỡ chuẩn), nên viết đầy ô hơn.`)
+    else if (r > 1.15) layout.push('Chữ viết tràn ra sát mép ô.')
+    const dx = ub.cx / size - tb.cx / 1024, dy = ub.cy / size - tb.cy / 1024
+    const d = Math.hypot(dx, dy)
+    center = clamp01(1 - Math.max(0, d - 0.04) / 0.2)
+    if (d > 0.08) layout.push(`Chữ lệch ${Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'sang phải' : 'sang trái') : dy > 0 ? 'xuống dưới' : 'lên trên'} trong ô, đặt vào giữa 田字格.`)
+  }
+  // Khoảng cách giữa các nét (cân đối các bộ phận): so ma trận khoảng cách tâm nét
+  let spacing = 1
+  if (per.length >= 2) {
+    let sum = 0, cnt = 0
+    for (let a = 0; a < matched.length; a++) for (let b = a + 1; b < matched.length; b++) {
+      const du = dist(centroid(nu[matched[a].i]), centroid(nu[matched[b].i]))
+      const dt = dist(centroid(nt[matched[a].target]), centroid(nt[matched[b].target]))
+      sum += Math.abs(du - dt); cnt++
+    }
+    const mad = sum / cnt
+    spacing = clamp01(1 - Math.max(0, mad - 0.02) / 0.12)
+    if (mad > 0.06) layout.push('Khoảng cách giữa các nét/bộ phận chưa cân đối (chỗ quá sát, chỗ quá thưa).')
+  }
+
+  const parts = {
+    shape: Math.round(100 * coverage * clamp01(avg('pos') * 0.5 + avg('straight') * 0.5)),
+    length: Math.round(100 * coverage * avg('len')),
+    angle: Math.round(100 * coverage * avg('angle')),
+    position: Math.round(100 * coverage * avg('pos')),
+    layout: Math.round(100 * (aspect * 0.3 + fill * 0.2 + center * 0.2 + spacing * 0.3)),
+  }
+  const total = Math.round(parts.length * 0.2 + parts.angle * 0.2 + parts.position * 0.2 + parts.shape * 0.1 + parts.layout * 0.3)
+  const verdict = total >= 85 ? 'Đẹp, cân đối' : total >= 70 ? 'Khá, còn vài nét cần chỉnh' : total >= 50 ? 'Đọc được nhưng chưa cân đối' : 'Cần luyện thêm hình chữ'
+  return { align, total, parts, verdict, notes: notes.sort((a, b) => a.k - b.k).map((x) => x.t), layout, per }
 }
 
 // ───── Nhận diện ─────

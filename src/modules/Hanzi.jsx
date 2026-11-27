@@ -10,7 +10,7 @@ import { annotate, numToZhuyin, isHan, toSimplified } from '../lib/zh'
 import { useHotkeys } from '../lib/hotkeys'
 import { PageHeader, Progress } from '../components/ui'
 import { Zh } from '../components/Zh'
-import { DrawPad, StrokeOrderDemo, Legend, gradeNotes, matchRecognized } from '../components/HandwritePad'
+import { DrawPad, StrokeOrderDemo, Legend, BeautyPanel, gradeNotes, matchRecognized } from '../components/HandwritePad'
 import { loadChar, gradeStrokes, recognize, checkPinyin } from '../lib/handwriting'
 
 const INTERVALS = [1, 2, 4, 7, 15, 30]
@@ -251,6 +251,7 @@ function FreeWrite({ item, ann, size, assisted, onHint, result, onResult, onNext
   const [py, setPy] = useState('')
   const [busy, setBusy] = useState(false)
   const [showDemo, setShowDemo] = useState(false)
+  const [overlay, setOverlay] = useState(false)
   const pyRef = useRef(null)
 
   const grade = async () => {
@@ -262,15 +263,16 @@ function FreeWrite({ item, ann, size, assisted, onHint, result, onResult, onNext
     let m = matchRecognized(item.ch, rec.chars)
     if (rec.source === 'local' && m.status !== 'exact') m = g?.looksRight ? { status: 'exact' } : m.status === 'wrong' ? m : { status: 'unknown' }
     const pyRes = py.trim() ? checkPinyin(py, ann?.num) : null
-    const mistakes = (g ? g.mistakes : 0) + ({ wrong: 3, simplified: 2, close: 1 }[m.status] || 0) + (pyRes && !pyRes.tone ? 1 : 0) + (!g && m.status === 'unknown' ? 5 : 0)
+    const mistakes = (g ? g.mistakes : 0) + ({ wrong: 3, simplified: 2, close: 1 }[m.status] || 0) + (pyRes && !pyRes.tone ? 1 : 0) + (!g && m.status === 'unknown' ? 5 : 0) + (g?.beauty ? (g.beauty.total < 50 ? 2 : g.beauty.total < 70 ? 1 : 0) : 0)
     onResult({ grade: g, rec: m, chars: rec.chars, source: rec.source, py: pyRes, mistakes })
     setBusy(false)
   }
 
-  const retry = () => { setStrokes([]); setPy(''); setShowDemo(false); onRetry() }
+  const retry = () => { setStrokes([]); setPy(''); setShowDemo(false); setOverlay(false); onRetry() }
   useHotkeys({
     Enter: () => { if (!result && document.activeElement !== pyRef.current) grade() },
     Backspace: () => { if (!result && document.activeElement !== pyRef.current) setStrokes((s) => s.slice(0, -1)) },
+    o: () => { if (result) setOverlay((v) => !v) },
   })
 
   const r = result
@@ -280,7 +282,10 @@ function FreeWrite({ item, ann, size, assisted, onHint, result, onResult, onNext
 
   return (
     <div className="flex w-full flex-col items-center gap-3" style={{ maxWidth: Math.max(size, 320) }}>
-      <DrawPad size={size} strokes={strokes} onChange={setStrokes} grade={r?.grade} disabled={!!r} />
+      <DrawPad size={size} strokes={strokes} onChange={setStrokes} grade={r?.grade} disabled={!!r} overlay={overlay} />
+      {r?.grade?.beauty?.align && (
+        <label className="flex w-full items-center gap-2 text-sm"><input type="checkbox" checked={overlay} onChange={(e) => setOverlay(e.target.checked)} /> Chồng chữ mẫu lên chữ bạn viết <span className="kbd">O</span></label>
+      )}
       {!r && (
         <>
           <div className="flex w-full flex-wrap items-center gap-2">
@@ -298,9 +303,9 @@ function FreeWrite({ item, ann, size, assisted, onHint, result, onResult, onNext
       )}
       {r && (
         <div className="w-full space-y-2 text-sm">
-          <div className={`text-base font-semibold ${pass ? 'text-emerald-700' : 'text-amber-700'}`}>
-            {pass ? '✅ Viết chuẩn!' : `Cần luyện thêm · ${r.mistakes} lỗi${assisted ? ' (có xem mẫu)' : ''}`}
-            {r.grade && <span className="ml-2 text-xs font-normal text-slate-500">độ giống nét mẫu {r.grade.score}/100</span>}
+          <div className={`text-base font-semibold ${pass && !(r.grade?.beauty?.total < 85) ? 'text-emerald-700' : pass ? 'text-lime-700' : 'text-amber-700'}`}>
+            {pass ? (r.grade?.beauty && r.grade.beauty.total < 85 ? '✔ Đúng chữ, đúng nét · hình chữ cần đẹp hơn' : '✅ Viết chuẩn và đẹp!') : `Cần luyện thêm · ${r.mistakes} lỗi${assisted ? ' (có xem mẫu)' : ''}`}
+            {r.grade?.beauty && <span className="ml-2 text-xs font-normal text-slate-500">độ đẹp {r.grade.beauty.total}/100</span>}
           </div>
           <div className={cls}><b>{icon}</b> {recMsg}{r.chars?.length > 1 && r.source === 'online' && <span className="text-xs text-slate-400"> · máy đoán: <span className="zh">{r.chars.slice(0, 5).join(' ')}</span></span>}</div>
           {r.grade && (
@@ -313,6 +318,7 @@ function FreeWrite({ item, ann, size, assisted, onHint, result, onResult, onNext
           )}
           {r.py && <div className={r.py.tone ? 'text-emerald-700' : 'text-amber-700'}>Pinyin: {r.py.tone ? '✓ đúng' : r.py.syl ? '≈ đúng âm, sai thanh' : '✗ sai'} → <b>{ann?.py}</b> <span className="text-teal-700">{ann?.num && numToZhuyin(ann.num)}</span></div>}
           <Legend />
+          <BeautyPanel beauty={r.grade?.beauty} />
           <div className="flex items-center gap-3">
             <StrokeOrderDemo ch={item.ch} size={110} />
             <div className="text-xs text-slate-500">Thứ tự nét đúng của <span className="zh text-base">{item.ch}</span>. So với số thứ tự trên chữ bạn viết.</div>

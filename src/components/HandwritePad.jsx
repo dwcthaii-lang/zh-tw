@@ -16,7 +16,7 @@ export function strokeStatus(s) {
 }
 
 // Ô vẽ có điều khiển: strokes = [[[x,y,t],...], ...]
-export function DrawPad({ size = 300, strokes, onChange, grade = null, disabled = false }) {
+export function DrawPad({ size = 300, strokes, onChange, grade = null, disabled = false, overlay = false }) {
   const canvas = useRef(null)
   const cur = useRef(null)
   const t0 = useRef(0)
@@ -39,10 +39,19 @@ export function DrawPad({ size = 300, strokes, onChange, grade = null, disabled 
     g.setLineDash([6, 6])
     ;[[0, 0, size, size], [size, 0, 0, size], [size / 2, 0, size / 2, size], [0, size / 2, size, size / 2]].forEach(([a, b, c2, d]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke() })
     g.setLineDash([])
+    // Chồng chữ mẫu (đã căn theo chữ bạn viết) để thấy nét nào dài/ngắn/lệch
+    const al = grade?.beauty?.align
+    if (overlay && al && grade.paths) {
+      g.save()
+      g.setTransform(dpr * al.K, 0, 0, -dpr * al.K, dpr * al.Bx, dpr * (900 * al.K + al.By))
+      g.fillStyle = dark ? 'rgba(129,140,248,0.28)' : 'rgba(99,102,241,0.2)'
+      grade.paths.forEach((d) => { try { g.fill(new Path2D(d)) } catch {} })
+      g.restore()
+    }
     const all = cur.current ? [...strokes, cur.current] : strokes
     g.lineCap = 'round'
     g.lineJoin = 'round'
-    g.lineWidth = Math.max(6, size / 28)
+    g.lineWidth = Math.max(overlay ? 4 : 6, size / (overlay ? 40 : 28))
     all.forEach((st, i) => {
       const info = grade?.strokes[i]
       g.strokeStyle = info ? STROKE_COLORS[strokeStatus(info)] : dark ? '#e2e8f0' : '#0f172a'
@@ -69,7 +78,7 @@ export function DrawPad({ size = 300, strokes, onChange, grade = null, disabled 
     }
   }
 
-  useEffect(draw, [strokes, grade, size])
+  useEffect(draw, [strokes, grade, size, overlay])
 
   const pos = (e) => {
     const r = canvas.current.getBoundingClientRect()
@@ -146,6 +155,36 @@ export function gradeNotes(grade) {
   return notes
 }
 
+const PART_LABEL = [['length', 'Độ dài nét'], ['angle', 'Độ nghiêng nét'], ['position', 'Vị trí nét'], ['shape', 'Độ thẳng, gọn của nét'], ['layout', 'Bố cục cả chữ']]
+const barColor = (v) => (v >= 85 ? 'bg-emerald-500' : v >= 70 ? 'bg-lime-500' : v >= 50 ? 'bg-amber-500' : 'bg-rose-500')
+
+// Bảng chấm độ đẹp: điểm tổng, điểm từng tiêu chí, nhận xét bố cục và từng nét
+export function BeautyPanel({ beauty }) {
+  if (!beauty) return null
+  return (
+    <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <b className="whitespace-nowrap">Độ đẹp</b>
+        <span className={`text-2xl font-bold ${beauty.total >= 85 ? 'text-emerald-600' : beauty.total >= 70 ? 'text-lime-600' : beauty.total >= 50 ? 'text-amber-600' : 'text-rose-600'}`}>{beauty.total}</span>
+        <span className="text-slate-400">/100</span>
+        <span className="text-slate-600">· {beauty.verdict}</span>
+      </div>
+      <div className="grid gap-1">
+        {PART_LABEL.map(([k, l]) => (
+          <div key={k} className="grid grid-cols-[9.5rem_1fr_2rem] items-center gap-2 text-xs">
+            <span className="text-slate-600">{l}</span>
+            <div className="h-2 rounded-full bg-slate-100"><div className={`h-2 rounded-full ${barColor(beauty.parts[k])}`} style={{ width: `${beauty.parts[k]}%` }} /></div>
+            <span className="text-right tabular-nums text-slate-500">{beauty.parts[k]}</span>
+          </div>
+        ))}
+      </div>
+      {beauty.layout.length > 0 && <div><div className="text-xs font-semibold text-slate-500">Bố cục</div><ul className="ml-4 list-disc">{beauty.layout.map((t, i) => <li key={i}>{t}</li>)}</ul></div>}
+      {beauty.notes.length > 0 && <div><div className="text-xs font-semibold text-slate-500">Từng nét</div><ul className="ml-4 list-disc">{beauty.notes.slice(0, 8).map((t, i) => <li key={i}>{t}</li>)}{beauty.notes.length > 8 && <li>… và {beauty.notes.length - 8} chỗ khác</li>}</ul></div>}
+      {!beauty.layout.length && !beauty.notes.length && <div className="text-emerald-700">Độ dài, độ nghiêng và vị trí các nét đều sát mẫu.</div>}
+    </div>
+  )
+}
+
 export function Legend() {
   const items = [['good', 'đúng'], ['order', 'sai thứ tự'], ['backwards', 'ngược chiều'], ['poor', 'lệch hình'], ['extra', 'thừa']]
   return (
@@ -215,6 +254,7 @@ export function HandwriteInput({ onPick, candidates = [], size = 220, onClose })
               {!last.grade ? <span className="text-slate-500">(không tải được nét mẫu để chấm)</span>
                 : last.grade.mistakes === 0 ? <span className="text-emerald-700">✓ đúng số nét, đúng thứ tự và chiều nét</span>
                 : <span className="text-amber-700">{gradeNotes(last.grade).slice(0, 3).join(' ')}</span>}
+              {last.grade?.beauty && <div className="mt-1 text-slate-600">Độ đẹp <b>{last.grade.beauty.total}</b>/100 · {last.grade.beauty.verdict}{[...last.grade.beauty.layout, ...last.grade.beauty.notes].slice(0, 2).map((t) => ' · ' + t).join('')}</div>}
             </div>
           )}
         </div>

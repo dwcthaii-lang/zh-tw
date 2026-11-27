@@ -15,6 +15,7 @@ Riêng chữ Hán (luyện viết) có lịch Leitner riêng trong `state.hanzi`
 - `src/lib/handwriting.js`: tải nét mẫu (hanzi-writer-data), chấm nét tự do (ghép nét bằng Hungarian → sai thứ tự, ngược chiều, thiếu, thừa, lệch hình), nhận diện qua Google Input Tools (zh_TW) và tự lùi về so nét mẫu với các chữ đã học khi không có mạng.
 - `src/components/HandwritePad.jsx`: `DrawPad` (ô 田字格 trống), `HandwriteInput` (bàn viết tay chèn chữ vào ô nhập, có ở `TypeFallback` nên dùng được trong thẻ nói, lộ trình, nghe chép, nhập vai; thêm ở bài nghe điền chỗ trống và Kho từ vựng).
 - Luyện viết: xem nét → tô → **ô trống tự viết cả chữ rồi Chấm** (kèm ô pinyin tuỳ chọn). Ôn tập chỉ có ô trống.
+- Chấm độ đẹp (`assessBeauty`): căn chữ viết lên mẫu bằng bình phương tối thiểu, rồi so độ dài, độ nghiêng, vị trí, độ thẳng từng nét và bố cục (tỉ lệ ngang/dọc, cỡ chữ, căn giữa ô, khoảng cách giữa các nét). Có lớp chồng chữ mẫu (phím O).
 
 ## Lớp tiếng Trung
 - `src/lib/zh.js`: pinyin (pinyin-pro, tra trên bản giản thể do opencc chuyển sang để đọc đa âm chính xác hơn), 注音, chuyển giản thể, tách âm tiết. Cách đọc riêng của Đài Loan sửa trong `customPinyin`.
