@@ -4,7 +4,7 @@
 // Từ lưu lại → vào kho từ (nguồn 'pron') → có lịch ôn lặp lại ngắt quãng như mọi từ khác.
 import { useEffect, useRef, useState } from 'react'
 import { lookupWord, lookupWordAI, pronounce, posVi, cleanWord, translateText } from '../lib/dict'
-import { aiEnabled } from '../lib/ai'
+import { aiEnabled, explainPhrase } from '../lib/ai'
 import { useStore, update } from '../lib/store'
 import { today, addDays } from '../lib/date'
 import { seedVocab, recordSpoken, vocabId, isDue } from '../lib/srs'
@@ -17,6 +17,8 @@ import { hasHan } from '../lib/zh'
 
 const SRC = 'pron'
 const isWordish = (t) => /^\p{Script=Han}{1,8}$/u.test(String(t || '').trim())
+// Cụm dài / cả câu tiếng Trung (≥ 2 chữ Hán, có thể kèm dấu câu, số) – tra bằng thẻ dịch cả câu
+const isPhrase = (t) => t.length <= 600 && (t.match(/\p{Script=Han}/gu) || []).length >= 2 && !isWordish(t)
 
 // Lưu từ hay đọc sai: vào kho từ + hẹn ôn lần đầu ngày mai (rồi giãn dần 1 → 2 → 4 → 7 ngày)
 function savePron(word, vi = '', example = '') {
@@ -195,6 +197,59 @@ function Example({ en, vi }) {
 }
 
 // ───── Cửa sổ nhỏ khi bôi chọn từ ─────
+// ───── Thẻ dịch cụm dài / cả câu ─────
+export function PhraseCard({ text, context = '' }) {
+  const [ai, setAi] = useState(null)
+  const vocab = useStore((s) => s.vocab)
+  useEffect(() => {
+    if (!aiEnabled()) return
+    let alive = true
+    setAi({ loading: true })
+    explainPhrase({ text, context }).then((r) => alive && setAi(r || null), (e) => alive && setAi({ error: String(e.message || e) }))
+    return () => { alive = false }
+  }, [text, context])
+  return (
+    <div className="space-y-2 text-sm">
+      <div className="pr-5 text-lg"><Zh text={text} /></div>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-ghost !py-1 text-xs" onClick={() => pronounce(text, 'TW')}>🔈 Nghe</button>
+        <button className="btn-ghost !py-1 text-xs" onClick={() => pronounce(text, 'TW', { slow: true })}>🐢 Chậm</button>
+      </div>
+      {ai?.vi ? <div><span className="text-slate-500">🇻🇳 </span><b>{ai.vi}</b></div> : <ForcedVi zh={text} pending={ai?.loading} />}
+      {ai?.loading && <div className="text-xs text-indigo-500 animate-pulse">🤖 AI đang dịch theo ngữ cảnh và tách cụm đáng học…</div>}
+      {ai?.error && <div className="text-xs text-rose-600">AI lỗi: {ai.error}</div>}
+      {ai?.chunks?.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="label">🧩 Cụm đáng học</div>
+          {ai.chunks.filter((c) => c?.en).map((c) => {
+            const saved = vocab[vocabId(c.en)]
+            return (
+              <div key={c.en} className="rounded-lg bg-slate-50 p-2">
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <button onClick={() => pronounce(c.en, 'TW')} className="font-semibold text-indigo-700">🔈 <Zh text={c.en} simp={false} /></button>
+                  <span className="text-slate-600">· {c.vi}</span>
+                  <button className="ml-auto text-xs text-indigo-600 hover:underline disabled:text-emerald-600" disabled={!!saved} onClick={() => savePron(c.en, c.vi, text)}>{saved ? '✓ Đã có trong kho' : '+ Lưu & ôn'}</button>
+                </div>
+                {c.note && <div className="text-xs text-slate-500">💡 {c.note}</div>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {ai?.grammar_vi && <div className="text-xs text-slate-600">📐 {ai.grammar_vi}</div>}
+    </div>
+  )
+}
+
+// Bản dịch nhanh (luôn hiện, không phụ thuộc cài đặt "hiện nghĩa câu")
+function ForcedVi({ zh, pending }) {
+  const [vi, setVi] = useState(null)
+  const [fail, setFail] = useState(false)
+  useEffect(() => { let a = true; translateText(zh).then((r) => { if (!a) return; if (r) setVi(r.vi); else setFail(true) }); return () => { a = false } }, [zh])
+  if (vi) return <div><span className="text-slate-500">🇻🇳 </span><b>{vi}</b> <span className="text-[10px] text-slate-400">(dịch máy{pending ? ' · AI đang dịch lại…' : ''})</span></div>
+  return <div className="text-xs text-slate-400">{fail ? 'Chưa dịch được – kiểm tra mạng hoặc nhập API key AI trong Cài đặt.' : '⏳ Đang dịch…'}</div>
+}
+
 export function SelectionLookup() {
   const [pop, setPop] = useState(null) // { word, context, x, y }
   const ref = useRef(null)
@@ -207,14 +262,17 @@ export function SelectionLookup() {
       const node = sel.anchorNode
       const el = node?.nodeType === 1 ? node : node?.parentElement
       if (!el || ref.current?.contains(el) || el.closest('input,textarea,[contenteditable],[data-no-lookup]')) return
-      // bỏ phần phiên âm (ruby) lẫn vào vùng chọn, chỉ giữ chữ Hán
-      const text = cleanWord(sel.toString()).replace(/[^\p{Script=Han}]/gu, '')
-      if (!text || !isWordish(text)) return
+      // bỏ phần phiên âm (ruby) lẫn vào vùng chọn: chỉ giữ chữ Hán, số và dấu câu
+      const raw = sel.toString().replace(/[A-Za-zÀ-ɏ\u02c7\u02ca\u02cb\u02d9\u3105-\u312f]+/g, '').replace(/\s+/g, '')
+      const word = raw.replace(/[^\p{Script=Han}]/gu, '')
+      const phrase = !isWordish(word)
+      const text = phrase ? raw : word
+      if (!text || (phrase ? !isPhrase(text) : !isWordish(text))) return
       const rect = sel.getRangeAt(0).getBoundingClientRect()
       const context = (el.closest('p,li,td,div')?.textContent || '').slice(0, 300)
       const w = Math.min(360, window.innerWidth - 16)
       const x = Math.max(8, Math.min(rect.left + window.scrollX, window.scrollX + window.innerWidth - w - 8))
-      setPop({ word: text, context, x, y: rect.bottom + window.scrollY + 10, w })
+      setPop({ word: text, phrase, context, x, y: rect.bottom + window.scrollY + 10, w })
     }
     const onUp = (e) => { if (ref.current?.contains(e.target)) return; clearTimeout(timer); timer = setTimeout(check, 30) }
     const coarse = window.matchMedia?.('(pointer: coarse)').matches
@@ -243,7 +301,7 @@ export function SelectionLookup() {
   return (
     <div ref={ref} data-no-lookup className="absolute z-[60] max-h-[60vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl" style={{ left: pop.x, top: pop.y, width: pop.w }}>
       <button className="absolute right-2 top-1 text-slate-400 hover:text-slate-700" onClick={() => setPop(null)} aria-label="Đóng">✕</button>
-      <LookupCard key={pop.word} word={pop.word} context={pop.context} />
+      {pop.phrase ? <PhraseCard key={pop.word} text={pop.word} context={pop.context} /> : <LookupCard key={pop.word} word={pop.word} context={pop.context} />}
     </div>
   )
 }
@@ -294,7 +352,7 @@ export function PronounceBar() {
               <div className="flex flex-wrap gap-1.5">
                 <button className="btn-primary !px-3 !py-1.5 text-sm" onClick={() => play('TW')}>🇹🇼 Nghe 🔈</button>
                 <button className="btn-ghost !px-3 !py-1.5 text-sm" onClick={() => play('TW', true)}>🐢 Chậm</button>
-                {single && <button className="btn-ghost !px-3 !py-1.5 text-sm" onClick={() => setLook(words[0])}>📖 Tra nghĩa</button>}
+                {(single || isPhrase(text.trim().replace(/\s+/g, ''))) && <button className="btn-ghost !px-3 !py-1.5 text-sm" onClick={() => setLook(single ? words[0] : text.trim())}>📖 {single ? 'Tra nghĩa' : 'Dịch & giải thích'}</button>}
                 {words.filter(isWordish).length > 0 && <button className="btn-ghost !px-3 !py-1.5 text-sm" onClick={saveAll}>⭐ Lưu để ôn</button>}
               </div>
               {words.length > 1 && words.length <= 12 && (
@@ -304,7 +362,7 @@ export function PronounceBar() {
               )}
             </div>
           )}
-          {look && <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3"><LookupCard key={look} word={look} /></div>}
+          {look && <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">{isWordish(look) ? <LookupCard key={look} word={look} /> : <PhraseCard key={look} text={look} />}</div>}
 
           <div className="border-t border-slate-100 pt-2">
             <div className="mb-1 flex items-center justify-between text-sm">

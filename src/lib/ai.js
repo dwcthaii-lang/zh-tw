@@ -523,6 +523,18 @@ export async function testConnection() {
   return !!r.ok
 }
 
+// Giải thích một cụm dài / cả câu tiếng Trung người học bôi đen: dịch tự nhiên + tách cụm đáng học
+export function explainPhrase({ text, context }) {
+  return askJson(
+    `You are a bilingual Taiwan Mandarin→Vietnamese tutor for a Vietnamese graduate student in Taiwan (semiconductor lab, daily life). Traditional characters only. Return JSON only.`,
+    `Selected Chinese text: "${text.slice(0, 600)}"\nSurrounding context: "${(context || '').slice(0, 400)}"
+Return JSON: {"vi": "bản dịch tiếng Việt tự nhiên, đúng ngữ cảnh",
+ "chunks": [{"en": "useful word/chunk copied exactly from the text (Traditional)", "vi": "nghĩa trong câu này", "note": "tiếng Việt, ngắn: cách dùng, lượng từ, biến điệu nếu có"}] (2-6, most useful first),
+ "grammar_vi": "1-2 câu tiếng Việt về cấu trúc ngữ pháp đáng chú ý (rỗng nếu không có)"}`,
+    { maxMs: 25000, temperature: 0.3 }
+  )
+}
+
 // Mở rộng cụm từ: gần nghĩa, trái nghĩa, liên quan, ví dụ văn nói
 export function enrichChunk({ en, vi }) {
   return askJson(
