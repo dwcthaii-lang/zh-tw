@@ -21,6 +21,8 @@ export function useHotkeys(map, enabled = true) {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (isTyping(e) && !(e.key === 'Enter' && emptyTalkBox(e))) return
+      // đang chọn nút trong nhóm nút cuối bài (← →): Enter = bấm nút đó
+      if (e.key === 'Enter' && e.target?.closest?.('[data-keynav]')) return
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
       const fn = ref.current[k]
       if (fn) {

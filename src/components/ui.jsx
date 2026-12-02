@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { STAGES } from '../lib/srs'
 import { TIERS, FREQS, freqOf } from '../data'
 
@@ -78,4 +78,29 @@ export function FreqGroups({ items, render, cols = 'sm:grid-cols-2' }) {
       })}
     </div>
   )
+}
+
+// Nhóm nút cuối bài: tự chọn sẵn nút chính → nhấn Enter là đi tiếp;
+// ← → (hoặc ↑ ↓) để chuyển giữa các nút, Enter để chọn. Không cần chuột.
+export function KeyActions({ children, className = 'flex flex-wrap gap-2' }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const a = document.activeElement
+      if (a && a !== document.body && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return
+      const el = ref.current?.querySelector('[data-primary]') || ref.current?.querySelector('a,button:not([disabled])')
+      el?.focus({ preventScroll: true })
+    }, 80)
+    return () => clearTimeout(t)
+  }, [])
+  const onKeyDown = (e) => {
+    const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+    if (!(e.key in keys)) return
+    const els = [...ref.current.querySelectorAll('a,button:not([disabled])')]
+    if (!els.length) return
+    e.preventDefault()
+    const i = els.indexOf(document.activeElement)
+    els[(i + keys[e.key] + els.length) % els.length].focus()
+  }
+  return <div ref={ref} data-keynav onKeyDown={onKeyDown} className={className}>{children}</div>
 }

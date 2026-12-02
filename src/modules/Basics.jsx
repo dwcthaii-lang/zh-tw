@@ -7,7 +7,7 @@ import { logHistory, useStore } from '../lib/store'
 import { similarity } from '../lib/text'
 import { useHotkeys } from '../lib/hotkeys'
 import { useMic, MicButton, LiveTranscript } from '../components/Mic'
-import { PageHeader, Progress } from '../components/ui'
+import { PageHeader, Progress, KeyActions } from '../components/ui'
 import { Zh } from '../components/Zh'
 import { annotate } from '../lib/zh'
 
@@ -183,7 +183,7 @@ function ListenQuiz({ tab, make, intro }) {
     <div className="card space-y-3">
       <div className="text-lg font-semibold">🎉 Xong! {ok}/{qs.length} câu đúng</div>
       <p className="text-sm text-slate-600">{ok / qs.length >= 0.8 ? 'Tai bạn đã quen rồi. Phần này sẽ được nhắc ôn sau vài ngày.' : 'Chưa chắc lắm, nên ôn lại ngày mai. Nghe lại bảng mẫu ở trên vài lần nhé.'}</p>
-      <div className="flex gap-2"><button className="btn-primary" onClick={start}>🔁 Làm lại</button><a className="btn-ghost" href="#/review">📅 Ôn tập hôm nay</a></div>
+      <KeyActions className="flex gap-2"><button className="btn-primary" data-primary onClick={start}>🔁 Làm lại</button><a className="btn-ghost" href="#/review">📅 Ôn tập hôm nay</a></KeyActions>
     </div>
   )
   return (
@@ -377,7 +377,7 @@ function SandhiPractice({ items, onExit }) {
     return (
       <div className="card space-y-3">
         <div className="text-lg font-semibold">🎉 Xong! {ok}/{res.length}</div>
-        <div className="flex gap-2"><button className="btn-primary" onClick={onExit}>← Về bảng biến điệu</button><a className="btn-ghost" href="#/review">📅 Ôn tập hôm nay</a></div>
+        <KeyActions className="flex gap-2"><button className="btn-primary" data-primary onClick={onExit}>← Về bảng biến điệu</button><a className="btn-ghost" href="#/review">📅 Ôn tập hôm nay</a></KeyActions>
       </div>
     )
   }

@@ -15,7 +15,7 @@ import { useHotkeys } from '../lib/hotkeys'
 import { useMic, MicButton, LiveTranscript, TypeFallback } from '../components/Mic'
 import { Elapsed } from '../components/Elapsed'
 import { quickFix } from '../components/SentenceReview'
-import { FreqGroups, PageHeader, SessionTimer, TierChip, Shortcuts } from '../components/ui'
+import { FreqGroups, PageHeader, SessionTimer, TierChip, Shortcuts, KeyActions } from '../components/ui'
 
 export default function Roleplay({ id }) {
   const [mode, setMode] = useState(null)
@@ -340,7 +340,7 @@ function Feedback({ sit, fb, history, error, onExit }) {
   if (!fb) return null
   return (
     <div>
-      <PageHeader title="📋 Nhận xét sau hội thoại" subtitle={sit.titleVi} right={<div className="flex gap-2"><button className="btn-ghost" onClick={onExit}>Luyện lại</button><a className="btn-primary" href="#/roleplay">Tình huống khác</a></div>} />
+      <PageHeader title="📋 Nhận xét sau hội thoại" subtitle={sit.titleVi} right={<KeyActions className="flex gap-2"><a className="btn-primary" data-primary href="#/roleplay">Tình huống khác</a><button className="btn-ghost" onClick={onExit}>Luyện lại</button></KeyActions>} />
       <div className={`grid gap-3 mb-4 ${fb.stats.avgTyped ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
         {[
           ['Lượt nói', fb.stats.turns],

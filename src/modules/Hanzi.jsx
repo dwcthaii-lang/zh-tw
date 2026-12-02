@@ -8,7 +8,7 @@ import { today, addDays } from '../lib/date'
 import { speak } from '../lib/speech'
 import { annotate, numToZhuyin, isHan, toSimplified } from '../lib/zh'
 import { useHotkeys } from '../lib/hotkeys'
-import { PageHeader, Progress } from '../components/ui'
+import { PageHeader, Progress, KeyActions } from '../components/ui'
 import { Zh } from '../components/Zh'
 import { DrawPad, StrokeOrderDemo, Legend, BeautyPanel, gradeNotes, matchRecognized } from '../components/HandwritePad'
 import { loadChar, gradeStrokes, recognize, checkPinyin } from '../lib/handwriting'
@@ -126,7 +126,7 @@ function Session({ items, review, onExit }) {
             {results.map((r) => <span key={r.ch} className={`zh rounded-lg px-2 text-3xl ${r.mistakes <= 1 && !r.assisted ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`} title={`${r.mistakes} lỗi`}>{r.ch}</span>)}
           </div>
           <p className="text-xs text-slate-500">Chữ viết sai nhiều sẽ quay lại ngày mai; chữ viết đúng giãn dần 1 → 2 → 4 → 7 → 15 → 30 ngày.</p>
-          <div className="flex gap-2"><button className="btn-primary" onClick={onExit}>Xong</button><a className="btn-ghost" href="#/review">📅 Ôn tập hôm nay</a></div>
+          <KeyActions className="flex gap-2"><button className="btn-primary" data-primary onClick={onExit}>Xong</button><a className="btn-ghost" href="#/review">📅 Ôn tập hôm nay</a></KeyActions>
         </div>
       </div>
     )

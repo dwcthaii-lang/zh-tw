@@ -29,3 +29,4 @@ Riêng chữ Hán (luyện viết) có lịch Leitner riêng trong `state.hanzi`
 - Trọng tâm là nghe và nói phản xạ. Giữ nguyên phần đã có khi thêm tính năng. Giao diện responsive, có phím tắt.
 - **Mọi chỗ có nói (mic) đều phải có ô GÕ thay thế** — không phải lúc nào cũng nói được. `LiveTranscript` đã tự kèm ô gõ (gọi cùng hàm chấm `onFinal` của `useMic`, có nút ✍️ viết tay); chỉ đặt `type={false}` khi màn hình đã có ô gõ riêng.
 - **Mọi từ/cụm/câu tiếng Trung hiển thị (gần nghĩa, liên quan, ví dụ, gợi ý…) phải kèm nghĩa tiếng Việt ngay bên cạnh**: dùng `WordVi` (từ/cụm) hoặc `SentenceVi` (câu) trong `src/components/SentenceVi.jsx`; khi AI tạo nội dung, yêu cầu trả kèm nghĩa Việt.
+- **Dùng được hoàn toàn bằng bàn phím**: nhóm nút cuối bài bọc trong `KeyActions` (`src/components/ui.jsx`) — nút chính được chọn sẵn, Enter đi tiếp, ← → chuyển nút; ô gõ giữ con trỏ sau khi nộp (gõ sai gõ lại ngay); Enter ở ô điền → sang ô trống kế tiếp; nút "Làm lại/Sửa lại" đặt con trỏ về ô.

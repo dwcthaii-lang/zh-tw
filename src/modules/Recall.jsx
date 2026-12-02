@@ -12,7 +12,7 @@ import { SentenceReview } from '../components/SentenceReview'
 import { SentenceVi } from '../components/SentenceVi'
 import { useHotkeys } from '../lib/hotkeys'
 import { useMic, MicButton, LiveTranscript, TypeFallback } from '../components/Mic'
-import { PageHeader, SessionTimer, TierChip, Shortcuts, Progress } from '../components/ui'
+import { PageHeader, SessionTimer, TierChip, Shortcuts, Progress, KeyActions } from '../components/ui'
 import { Elapsed } from '../components/Elapsed'
 import { Zh } from '../components/Zh'
 import { pinyinOf } from '../lib/zh'
@@ -129,10 +129,10 @@ export default function Recall({ mode: routeMode }) {
               <span className={r.score >= 7 ? 'text-emerald-600 font-semibold' : 'text-amber-600 font-semibold'}>{r.score}/10</span>
             </div>
           ))}
-          <div className="flex gap-3 pt-4">
+          <KeyActions className="flex flex-wrap gap-3 pt-4">
             <button className="btn-primary" onClick={() => start('session')}>Phiên mới</button>
             <a className="btn-ghost" href="#/listening">Sang Module 2: Nghe →</a>
-          </div>
+          </KeyActions>
         </div>
       </div>
     )

@@ -114,3 +114,6 @@ html.dark { color-scheme: dark; }
 .zh-zy { color: #0d9488; }
 .dark .zh-py { color: #a5b4fc; }
 .dark .zh-zy { color: #5eead4; }
+
+/* nút đang được chọn bằng bàn phím (← → rồi Enter) */
+[data-keynav] a:focus, [data-keynav] button:focus { outline: 3px solid #818cf8; outline-offset: 2px; }

@@ -22,7 +22,7 @@ import { hanziCandidates } from './Hanzi'
 import { useMic, MicButton, LiveTranscript, TypeFallback } from '../components/Mic'
 import { GradeView } from '../components/GradeView'
 import { Elapsed } from '../components/Elapsed'
-import { FreqGroups, PageHeader, SessionTimer, TierChip, Shortcuts } from '../components/ui'
+import { FreqGroups, PageHeader, SessionTimer, TierChip, Shortcuts, KeyActions } from '../components/ui'
 
 export default function Listening({ id }) {
   if (id && findSituation(id)) return <Player sit={findSituation(id)} />
@@ -367,7 +367,7 @@ function GapStep({ sit, settings, playAll, stop, playingLine, onNext }) {
             </div>
           ))}
           <div className="flex gap-2">
-            <button className="btn-ghost" onClick={() => { setChecked(false); setVals({}) }}>Làm lại</button>
+            <button className="btn-ghost" onClick={() => { setChecked(false); setVals({}); if (gaps[0]) { setActive(gaps[0].key); setTimeout(() => inputs.current[gaps[0].key]?.focus(), 30) } }}>Làm lại</button>
             <button className="btn-primary" onClick={() => onNext(gaps.length ? correctCount / gaps.length : 1)}>Mở khoá Bước 3: Shadowing →</button>
           </div>
         </div>
@@ -501,10 +501,10 @@ function ShadowStep({ sit, settings, onDone }) {
         <div className="card border-emerald-300 bg-emerald-50">
           <div className="font-semibold text-emerald-800">🎉 Hoàn thành bài nghe! Các cụm từ trong bài đã được chuyển sang trạng thái “Đã hiểu khi nghe”. Bài này đã được xếp lịch ôn lại tự động.</div>
           <div className="mt-2 text-sm text-emerald-700">Mẹo: shadow lại những câu dưới 75% thêm 2–3 lần, sau đó thử ở tốc độ 1.1×.</div>
-          <div className="mt-3 flex gap-2">
+          <KeyActions className="mt-3 flex flex-wrap gap-2">
             <a className="btn-primary" href="#/listening">Bài khác</a>
             <a className="btn-ghost" href={`#/roleplay/${sit.id}`}>Nhập vai tình huống này →</a>
-          </div>
+          </KeyActions>
         </div>
       )}
       <Shortcuts items={mode === 'speak' ? [['S', 'shadow câu đang chọn'], ['Ctrl', 'nghe câu đang chọn'], ['↑ ↓', 'chọn câu']] : [['Ctrl', 'nghe câu'], ['Enter', 'nộp câu gõ'], ['Esc', 'thoát ô gõ']]} />

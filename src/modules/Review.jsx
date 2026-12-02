@@ -4,7 +4,7 @@ import { useStore, update } from '../lib/store'
 import { REVIEW_TYPES, todayReviews, setDayOff, reviewCap, vocabCap } from '../lib/review'
 import { isDue, capDueVocab } from '../lib/srs'
 import { today, addDays, daysBetween } from '../lib/date'
-import { PageHeader } from '../components/ui'
+import { PageHeader, KeyActions } from '../components/ui'
 import { courseDueItems } from './Course'
 import { hanziDue } from './Hanzi'
 
@@ -58,7 +58,7 @@ export default function Review() {
         <div className="card mb-4">
           <div className="text-lg font-semibold">✅ Không còn gì cần ôn hôm nay!</div>
           <p className="mt-1 text-sm text-slate-500">{nextDue ? `Lần ôn tiếp theo: ${nextDue.due.slice(8, 10)}/${nextDue.due.slice(5, 7)}. ` : 'Hãy học bài mới để có lịch ôn. '}Bây giờ bạn có thể học thêm bài mới.</p>
-          <div className="mt-3 flex flex-wrap gap-2"><a className="btn-primary" href="#/recall">🗣️ Học thẻ mới</a><a className="btn-ghost" href="#/listening">🎧 Bài nghe mới</a><a className="btn-ghost" href="#/roleplay">⏱️ Nhập vai mới</a><a className="btn-ghost" href="#/hanzi">✍️ Viết chữ Hán</a></div>
+          <KeyActions className="mt-3 flex flex-wrap gap-2"><a className="btn-primary" href="#/recall">🗣️ Học thẻ mới</a><a className="btn-ghost" href="#/listening">🎧 Bài nghe mới</a><a className="btn-ghost" href="#/roleplay">⏱️ Nhập vai mới</a><a className="btn-ghost" href="#/hanzi">✍️ Viết chữ Hán</a></KeyActions>
         </div>
       ) : (
         <div className="card mb-4 space-y-3">
