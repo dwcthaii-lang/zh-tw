@@ -203,7 +203,7 @@ function BlindStep({ sit, playAll, stop, playingLine, onNext }) {
         {!submitted && (
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <MicButton mic={mic} size="sm" label="Giữ để nói tóm tắt" />
-            <div className="w-full sm:flex-1"><LiveTranscript mic={mic} placeholder="(Nói tiếng Trung – văn bản sẽ được thêm vào ô trên)" /></div>
+            <div className="w-full sm:flex-1"><LiveTranscript mic={mic} placeholder="(Nói tiếng Trung – văn bản sẽ được thêm vào ô trên)" type={false} /></div>
           </div>
         )}
         {!submitted ? (
@@ -324,7 +324,7 @@ function GapStep({ sit, settings, playAll, stop, playingLine, onNext }) {
       {!checked && (
         <div className="card flex flex-col sm:flex-row items-center gap-4">
           <MicButton mic={mic} size="sm" label="Nói vào ô đang chọn" />
-          <div className="flex-1"><LiveTranscript mic={mic} /></div>
+          <div className="flex-1"><LiveTranscript mic={mic} type={false} /></div>
           <button className="btn-ghost" onClick={() => setPad(!pad)}>✍️ {pad ? 'Ẩn viết tay' : 'Viết tay'}</button>
           <button className="btn-primary" disabled={!allFilled} onClick={() => setChecked(true)}>Kiểm tra</button>
         </div>

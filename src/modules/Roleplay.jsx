@@ -288,7 +288,7 @@ function Session({ sit, mode, onExit }) {
         {phase === 'ai' && <div className="text-sm text-slate-500">🔊 {R.aiName} đang nói… hãy nghe kỹ</div>}
         {phase === 'thinking' && <div className="text-sm text-slate-500">🤖 {R.aiName} đang nghĩ…<Elapsed /></div>}
         <MicButton mic={mic} />
-        <div className="w-full"><LiveTranscript mic={mic} /></div>
+        <div className="w-full"><LiveTranscript mic={mic} type={false} /></div>
         <div className="flex w-full flex-wrap items-center gap-3">
           {hintShown ? (
             <div className="flex flex-wrap gap-2">

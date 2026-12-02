@@ -254,7 +254,7 @@ function RecallCard({ item, settings, onDone }) {
 
       <div className="card flex flex-col items-center gap-4">
         <MicButton mic={mic} label={answer ? 'Giữ để nói lại' : 'Giữ để nói'} />
-        <div className="w-full"><LiveTranscript mic={mic} /></div>
+        <div className="w-full"><LiveTranscript mic={mic} type={false} /></div>
         <div className="w-full"><TypeFallback onSubmit={evaluate} /></div>
       </div>
 

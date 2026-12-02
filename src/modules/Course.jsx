@@ -409,7 +409,7 @@ function SayCard({ item, settings, aidedByDefault, onDone }) {
       </div>
       <div className="card flex flex-col items-center gap-3">
         <MicButton mic={mic} label={ans ? 'Nói lại cho nhuần' : 'Giữ để nói cả câu'} />
-        <div className="w-full"><LiveTranscript mic={mic} /></div>
+        <div className="w-full"><LiveTranscript mic={mic} type={!!ans} typePlaceholder="⌨️ Gõ lại câu rồi Enter…" /></div>
         {!ans && <div className="w-full"><TypeFallback onSubmit={evaluate} /></div>}
       </div>
       {ans && (
