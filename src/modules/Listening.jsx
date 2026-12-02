@@ -266,9 +266,14 @@ function GapStep({ sit, settings, playAll, stop, playingLine, onNext }) {
     enabled: !checked,
     onFinal: (t) => {
       if (!active) return
-      setVals((v) => ({ ...v, [active]: t }))
-      const i = gaps.findIndex((g) => g.key === active)
-      if (gaps[i + 1]) setActive(gaps[i + 1].key)
+      setVals((v) => {
+        const nv = { ...v, [active]: t }
+        // sang ô TRỐNG tiếp theo
+        const i = gaps.findIndex((g) => g.key === active)
+        const nxt = [...gaps.slice(i + 1), ...gaps.slice(0, i)].find((g) => !(nv[g.key] || '').trim())
+        if (nxt) setTimeout(() => setActive(nxt.key), 0)
+        return nv
+      })
     },
   })
   useHotkeys({ r: play })
@@ -280,7 +285,7 @@ function GapStep({ sit, settings, playAll, stop, playingLine, onNext }) {
     <div className="space-y-4">
       <div className="card">
         <div className="label mb-2">Bước 2 · Nghe và điền từ còn thiếu</div>
-        <p className="text-sm text-slate-600">Lời thoại đã hiện nhưng một số từ quan trọng bị che. Gõ chữ Hán hoặc pinyin (không cần dấu thanh, vd: nihao) đều được. Nghe lại và <b>gõ</b> vào ô, hoặc <b>bấm chọn ô → nhấn <span className="kbd">Esc</span> → giữ Space để nói</b> (hoặc giữ nút 🎙️).</p>
+        <p className="text-sm text-slate-600">Lời thoại đã hiện nhưng một số từ quan trọng bị che. Gõ chữ Hán hoặc pinyin (không cần dấu thanh, vd: nihao) đều được. Nghe lại và <b>gõ</b> vào ô (<span className="kbd">Enter</span> sang ô trống tiếp theo, điền hết thì Enter để kiểm tra), hoặc <b>bấm chọn ô → nhấn <span className="kbd">Esc</span> → giữ Space để nói</b> (hoặc giữ nút 🎙️).</p>
         <div className="mt-3 flex gap-2">
           <button className="btn-primary" onClick={play} disabled={busy}>{busy ? '🔊 Đang phát…' : '▶ Nghe cả bài (R)'}</button>
           {busy && <button className="btn-ghost" onClick={stop}>■ Dừng</button>}
@@ -305,6 +310,18 @@ function GapStep({ sit, settings, playAll, stop, playingLine, onNext }) {
                       disabled={checked}
                       onFocus={() => setActive(k)}
                       onChange={(e) => setVals({ ...vals, [k]: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter' && e.key !== 'Tab') return
+                        if (e.key === 'Tab' && e.shiftKey) return
+                        e.preventDefault()
+                        // sang ô TRỐNG tiếp theo (vòng lại từ đầu); điền hết rồi thì Enter = Kiểm tra
+                        const i = gaps.findIndex((g) => g.key === k)
+                        const order = [...gaps.slice(i + 1), ...gaps.slice(0, i)]
+                        const nxt = order.find((g) => !(vals[g.key] || '').trim()) || (e.key === 'Tab' ? gaps[i + 1] : null)
+                        if (nxt) { inputs.current[nxt.key]?.focus(); setActive(nxt.key) }
+                        else if (e.key === 'Enter' && (vals[k] || '').trim() && gaps.every((g) => g.key === k || (vals[g.key] || '').trim())) setChecked(true)
+                      }}
+                      enterKeyHint="next"
                       placeholder="chữ / pinyin"
                       style={{ width: `calc(${Math.max(8, [...p.text].length * 2.4 + 1, (vals[k] || '').length * 1.6 + 1)}ch + 1.25rem)` }}
                       className={`rounded-md border px-2 py-0.5 text-sm ${

@@ -96,6 +96,14 @@ function Session({ sit, mode, onExit }) {
   const [error, setError] = useState('')
   const waitStart = useRef(0)
   const reactionRef = useRef(null)
+  // Gõ thay vì nói: được cộng thêm giờ; đã bắt đầu gõ thì ngừng đếm (thời gian gõ không tính)
+  const [typing, setTyping] = useState(false) // chế độ gõ (nhớ theo lượt trước)
+  const typingRef = useRef(false)
+  typingRef.current = typing
+  const typedRef = useRef(false) // lượt này đã bắt đầu gõ
+  const [typedNow, setTypedNow] = useState(false)
+  const extra = settings.typeExtraSec ?? 15
+  const limitFor = (typed) => settings.countdownSec + (typed ? extra : 0)
   const historyRef = useRef([])
   historyRef.current = history
 
@@ -123,20 +131,37 @@ function Session({ sit, mode, onExit }) {
   // Đếm ngược ép phản xạ
   useEffect(() => {
     if (phase !== 'wait') return
-    setLeft(settings.countdownSec)
+    const limit = limitFor(typingRef.current)
+    setLeft(limit)
     setLate(false)
+    typedRef.current = false
+    setTypedNow(false)
     waitStart.current = Date.now()
     const t = setInterval(() => {
-      const remain = settings.countdownSec - Math.floor((Date.now() - waitStart.current) / 1000)
+      if (typedRef.current) return clearInterval(t)
+      const remain = limit - Math.floor((Date.now() - waitStart.current) / 1000)
       setLeft(remain)
       if (remain <= 0) { setLate(true); clearInterval(t) }
     }, 200)
     return () => clearInterval(t)
-  }, [phase, settings.countdownSec])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, settings.countdownSec, extra])
 
-  const advance = async (userText) => {
+  const startTyping = () => {
+    if (phase !== 'wait' || typedRef.current) return
+    typedRef.current = true
+    setTypedNow(true)
+    if (reactionRef.current == null) reactionRef.current = (Date.now() - waitStart.current) / 1000
+    if (reactionRef.current <= limitFor(true)) setLate(false) // gõ: được cộng thêm giờ
+    setTyping(true)
+  }
+
+  const advance = async (userText, typed = false) => {
     const used = (currentAi.hint || []).filter((h) => chunkUsed(h, userText))
-    const me = { who: 'me', text: userText, hint: currentAi.hint, hintUsed: hintShown, late, reaction: reactionRef.current, used, model: currentAi.model }
+    const rx = reactionRef.current
+    const isLate = rx == null ? late : rx > limitFor(typed)
+    const me = { who: 'me', text: userText, hint: currentAi.hint, hintUsed: hintShown, late: isLate, reaction: rx, typed, used, model: currentAi.model }
+    typedRef.current = false
     const h = [...historyRef.current, me]
     setHistory(h)
     setHintShown(false)
@@ -179,6 +204,7 @@ function Session({ sit, mode, onExit }) {
     enabled: phase === 'wait' || phase === 'recording',
     onStart: () => {
       if (reactionRef.current == null) reactionRef.current = (Date.now() - waitStart.current) / 1000
+      setTyping(false) // nói lại → giờ bình thường
       setPhase('recording')
     },
     onFinal: (t) => advance(t),
@@ -204,9 +230,13 @@ function Session({ sit, mode, onExit }) {
       const q = quickFix(m.text)
       return { said: m.text, prev: prevAi(m), errors: q.errors, fixed: q.corrected !== m.text ? q.corrected : '', better: m.model || '', why_vi: m.hint?.length && m.used.length < m.hint.length ? `Thử dùng: ${m.hint.filter((k) => !m.used.includes(k)).join(', ')}` : '' }
     })
-    const reactions = mine.map((m) => m.reaction).filter((x) => x != null)
+    const avg = (a) => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '—')
+    const rSay = mine.filter((m) => !m.typed).map((m) => m.reaction).filter((x) => x != null)
+    const rType = mine.filter((m) => m.typed).map((m) => m.reaction).filter((x) => x != null)
     const stats = {
-      avgReaction: reactions.length ? (reactions.reduce((a, b) => a + b, 0) / reactions.length).toFixed(1) : '—',
+      avgReaction: avg(rSay),
+      avgTyped: rType.length ? avg(rType) : null,
+      typed: mine.filter((m) => m.typed).length,
       late: mine.filter((m) => m.late).length,
       hints: mine.filter((m) => m.hintUsed).length,
       turns: mine.length,
@@ -244,7 +274,7 @@ function Session({ sit, mode, onExit }) {
 
   if (phase === 'done') return <Feedback sit={sit} fb={feedback} history={history} error={error} onExit={onExit} />
 
-  const pct = Math.max(0, left / settings.countdownSec)
+  const pct = Math.max(0, left / limitFor(typing))
   return (
     <div>
       <PageHeader
@@ -257,7 +287,7 @@ function Session({ sit, mode, onExit }) {
           <div key={i} className={`flex ${m.who === 'me' ? 'justify-end' : ''}`}>
             <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${m.who === 'me' ? 'bg-indigo-600 text-white' : 'bg-slate-100'}`}>
               {m.who === 'ai' ? <Zh text={m.text} className="text-base" /> : m.text}
-              {m.who === 'me' && (m.late || m.hintUsed) && <div className="mt-1 text-[11px] opacity-80">{m.late && '⏰ chậm'} {m.hintUsed && '💡 có gợi ý'}</div>}
+              {m.who === 'me' && (m.late || m.hintUsed || m.typed) && <div className="mt-1 text-[11px] opacity-80">{m.typed && '⌨️ gõ'} {m.late && '⏰ chậm'} {m.hintUsed && '💡 có gợi ý'}</div>}
             </div>
           </div>
         ))}
@@ -277,12 +307,12 @@ function Session({ sit, mode, onExit }) {
         {phase === 'wait' && (
           <div className="w-full">
             <div className={`text-center text-4xl font-bold tabular-nums ${late ? 'text-rose-600 animate-pulse' : left <= 2 ? 'text-amber-600' : 'text-slate-800'}`}>
-              {late ? 'Nói ngay!' : `${left}s`}
+              {typedNow ? '⌨️' : late ? 'Nói ngay!' : `${left}s`}
             </div>
             <div className="mt-2 h-2 w-full rounded-full bg-slate-100">
               <div className={`h-2 rounded-full transition-all ${late ? 'bg-rose-500' : 'bg-indigo-500'}`} style={{ width: `${pct * 100}%` }} />
             </div>
-            <div className="mt-1 text-center text-xs text-slate-500">Bắt đầu nói trước khi hết giờ – một câu đơn giản là đủ!</div>
+            <div className="mt-1 text-center text-xs text-slate-500">{typedNow ? '⌨️ Đang gõ – thời gian gõ không tính, gõ xong Enter' : typing ? `⌨️ Chế độ gõ: +${extra}s (bắt đầu gõ là dừng đồng hồ). Giữ mic để quay lại giờ nói bình thường.` : `Bắt đầu nói trước khi hết giờ – một câu đơn giản là đủ! (Gõ thay vì nói được cộng thêm ${extra}s)`}</div>
           </div>
         )}
         {phase === 'ai' && <div className="text-sm text-slate-500">🔊 {R.aiName} đang nói… hãy nghe kỹ</div>}
@@ -297,7 +327,7 @@ function Session({ sit, mode, onExit }) {
           ) : (
             <button className="btn-ghost" disabled={phase === 'ai' || phase === 'thinking'} onClick={() => setHintShown(true)}>💡 Gợi ý nhanh <span className="kbd">H</span></button>
           )}
-          <div className="flex-1 min-w-[200px]">{(phase === 'wait' || phase === 'recording') && <TypeFallback onSubmit={(t) => { if (reactionRef.current == null) reactionRef.current = (Date.now() - waitStart.current) / 1000; advance(t) }} placeholder="Không dùng được mic? Gõ câu trả lời…" />}</div>
+          <div className="flex-1 min-w-[200px]">{(phase === 'wait' || phase === 'recording') && <TypeFallback onStartTyping={startTyping} onSubmit={(t) => { if (reactionRef.current == null) reactionRef.current = (Date.now() - waitStart.current) / 1000; advance(t, true) }} placeholder={`Không nói được? Gõ câu trả lời (+${extra}s)…`} />}</div>
         </div>
       </div>
       {error && <div className="mt-3 text-sm text-rose-600">{error}</div>}
@@ -311,10 +341,11 @@ function Feedback({ sit, fb, history, error, onExit }) {
   return (
     <div>
       <PageHeader title="📋 Nhận xét sau hội thoại" subtitle={sit.titleVi} right={<div className="flex gap-2"><button className="btn-ghost" onClick={onExit}>Luyện lại</button><a className="btn-primary" href="#/roleplay">Tình huống khác</a></div>} />
-      <div className="grid gap-3 sm:grid-cols-4 mb-4">
+      <div className={`grid gap-3 mb-4 ${fb.stats.avgTyped ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
         {[
           ['Lượt nói', fb.stats.turns],
-          ['Phản xạ TB', `${fb.stats.avgReaction}s`],
+          [fb.stats.typed ? 'Phản xạ TB (nói)' : 'Phản xạ TB', `${fb.stats.avgReaction}${fb.stats.avgReaction === '—' ? '' : 's'}`],
+          ...(fb.stats.avgTyped ? [['Bắt đầu gõ TB', `${fb.stats.avgTyped}s · ${fb.stats.typed} lượt gõ`]] : []),
           ['Lần chậm', fb.stats.late],
           ['Lần dùng gợi ý', fb.stats.hints],
         ].map(([k, v]) => (

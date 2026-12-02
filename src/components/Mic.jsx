@@ -84,7 +84,7 @@ export function LiveTranscript({ mic, placeholder = 'Câu bạn nói sẽ hiện
 
 // Ô gõ thay thế khi không dùng mic
 // Tự đặt con trỏ vào ô gõ (máy tính) để gõ ngay khi sang câu mới
-export function TypeFallback({ onSubmit, placeholder = 'Hoặc gõ câu trả lời rồi Enter…' }) {
+export function TypeFallback({ onSubmit, onStartTyping, placeholder = 'Hoặc gõ câu trả lời rồi Enter…' }) {
   const [v, setV] = useState('')
   const ref = useRef(null)
   useEffect(() => {
@@ -107,8 +107,8 @@ export function TypeFallback({ onSubmit, placeholder = 'Hoặc gõ câu trả l�
           if (v.trim()) { onSubmit(v.trim()); setV(''); setPad(false); e.target.querySelector('input')?.blur() }
         }}
       >
-        <input ref={ref} data-talk className="input" value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} />
-        <button type="button" className="btn-ghost !px-2.5" title="Viết tay chữ Hán" onClick={() => setPad(!pad)}>✍️</button>
+        <input ref={ref} data-talk className="input" value={v} onChange={(e) => { if (!v && e.target.value.trim()) onStartTyping?.(); setV(e.target.value) }} placeholder={placeholder} />
+        <button type="button" className="btn-ghost !px-2.5" title="Viết tay chữ Hán" onClick={() => { if (!pad && !v) onStartTyping?.(); setPad(!pad) }}>✍️</button>
         {pad && v.trim() && <button className="btn-primary !px-3">Gửi</button>}
       </form>
       {pad && (

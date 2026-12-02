@@ -42,12 +42,19 @@ export default function Vocabulary() {
 
   const filters = [['all', 'Tất cả'], ['due', 'Đến hạn ôn'], ['reactivate', 'Cần kích hoạt lại'], ...Object.entries(STAGES).map(([k, v]) => [k, v.label])]
 
+  // Enter ở ô trước → sang ô sau (ô cuối mới thêm)
+  const nextField = (e) => {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    const els = [...e.currentTarget.form.querySelectorAll('input')]
+    els[els.indexOf(e.currentTarget) + 1]?.focus()
+  }
   return (
     <div>
       <PageHeader title="📚 Kho từ vựng (theo kỹ năng nói)" subtitle={`Mới → Đã hiểu khi nghe → Đã bật ra khi nói → Thành thạo (tự nói đúng, không gợi ý, ${MASTERY_DAYS} ngày khác nhau).`} />
       <form onSubmit={add} className="card mb-4 grid gap-2 sm:grid-cols-[1fr_1fr_2fr_auto]">
-        <input className="input" placeholder="Từ tiếng Trung, chữ phồn thể (vd: 晶圓)" value={form.en} onChange={(e) => setForm({ ...form, en: e.target.value })} />
-        <input className="input" placeholder="Nghĩa tiếng Việt" value={form.vi} onChange={(e) => setForm({ ...form, vi: e.target.value })} />
+        <input className="input" onKeyDown={nextField} placeholder="Từ tiếng Trung, chữ phồn thể (vd: 晶圓)" value={form.en} onChange={(e) => setForm({ ...form, en: e.target.value })} />
+        <input className="input" onKeyDown={nextField} placeholder="Nghĩa tiếng Việt" value={form.vi} onChange={(e) => setForm({ ...form, vi: e.target.value })} />
         <input className="input" placeholder="Câu ví dụ / ngữ cảnh (tuỳ chọn)" value={form.example} onChange={(e) => setForm({ ...form, example: e.target.value })} />
         <div className="flex gap-2"><button type="button" className="btn-ghost" title="Viết tay chữ Hán" onClick={() => setPad(!pad)}>✍️</button><button className="btn-primary">+ Thêm</button></div>
         {pad && <div className="sm:col-span-4"><HandwriteInput candidates={Object.values(vocab).flatMap((v) => [...v.en]).filter(isHan)} onClose={() => setPad(false)} onPick={(ch) => setForm((f) => ({ ...f, en: f.en + ch }))} /></div>}

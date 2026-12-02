@@ -14,6 +14,7 @@ export const defaultSettings = {
   voiceB: '', // tên giọng đọc nhân vật B
   speechRate: 0.9, // người mới: chậm hơn một chút
   countdownSec: 10, // giây ép phản xạ (người mới: 10–12, quen dần giảm xuống 6)
+  typeExtraSec: 15, // gõ/viết tay thay vì nói: cộng thêm giây (chữ Hán gõ chậm hơn)
   dailyGoalMin: 90,
   recallSessionSize: 10,
   newRecallPerDay: 6, // số thẻ nói MỚI tối đa mỗi ngày (ưu tiên ôn bài cũ)
