@@ -1,4 +1,5 @@
 // Web Speech API: đọc văn bản (TTS) và nhận diện giọng nói (STT)
+import { setBusy } from './activity'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { plainLine } from './text'
 
@@ -115,6 +116,7 @@ export function useSpeechRecognition({ lang = 'zh-TW' } = {}) {
     }
     rec.onend = () => {
       recRef.current = null
+      setBusy('mic', false)
       setListening(false)
       const text = (finalRef.current + ' ' + (interimRef.current || '')).trim()
       finalRef.current = text
@@ -127,6 +129,7 @@ export function useSpeechRecognition({ lang = 'zh-TW' } = {}) {
     try {
       rec.start()
       recRef.current = rec
+      setBusy('mic', true)
       setListening(true)
     } catch (err) {
       setError(String(err))
@@ -188,9 +191,10 @@ export function playAudio(url, rate = 1) {
       stopSpeaking()
       const a = new Audio(url)
       a.playbackRate = rate
-      a.onended = () => resolve(true)
-      a.onerror = () => resolve(false)
-      a.play().catch(() => resolve(false))
+      setBusy('audio', true)
+      a.onended = () => { setBusy('audio', false); resolve(true) }
+      a.onerror = () => { setBusy('audio', false); resolve(false) }
+      a.play().catch(() => { setBusy('audio', false); resolve(false) })
     } catch { resolve(false) }
   })
 }

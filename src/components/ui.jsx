@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { STAGES } from '../lib/srs'
+import { onActivityTick } from '../lib/activity'
 import { TIERS, FREQS, freqOf } from '../data'
 
 export function PageHeader({ title, subtitle, right }) {
@@ -24,19 +25,16 @@ export function TierChip({ tier }) {
 }
 
 // Đồng hồ phiên học (gợi ý thời lượng của module)
+// Đồng hồ phiên: chỉ chạy khi bạn đang học thật (xem lib/activity.js)
 export function SessionTimer({ targetMin }) {
-  const [start] = useState(Date.now())
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [])
-  const sec = Math.floor((now - start) / 1000)
+  const [sec, setSec] = useState(0)
+  const [active, setActive] = useState(true)
+  useEffect(() => onActivityTick((a) => { setActive(a); if (a) setSec((x) => x + 1) }), [])
   const mm = String(Math.floor(sec / 60)).padStart(2, '0'), ss = String(sec % 60).padStart(2, '0')
   const over = sec >= targetMin * 60
   return (
-    <div className={`chip ${over ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'} font-mono text-sm`}>
-      ⏱ {mm}:{ss} / {targetMin}:00 {over && '· Xong phiên! Nghỉ 5 phút nhé'}
+    <div title="Chỉ tính khi bạn đang thao tác học (gõ, bấm, nói, nghe). Rời tab, chỉ lướt hoặc không làm gì quá 15 giây → tạm dừng." className={`chip ${over ? 'bg-emerald-100 text-emerald-700' : active ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-700'} font-mono text-sm`}>
+      {active ? '⏱' : '⏸'} {mm}:{ss} / {targetMin}:00 {!active ? '· tạm dừng' : over ? '· Xong phiên! Nghỉ 5 phút nhé' : ''}
     </div>
   )
 }

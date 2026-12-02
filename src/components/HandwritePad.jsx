@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import HanziWriter from 'hanzi-writer'
 import { gradeStrokes, loadChar, recognize } from '../lib/handwriting'
 import { toSimplified } from '../lib/zh'
+import { markActive } from '../lib/activity'
 
 const isDark = () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
 
@@ -98,6 +99,7 @@ export function DrawPad({ size = 300, strokes, onChange, grade = null, disabled 
     const p = pos(e)
     const last = cur.current[cur.current.length - 1]
     if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.5) return
+    markActive() // đang viết một nét dài vẫn tính là đang học
     cur.current.push(p)
     draw()
   }

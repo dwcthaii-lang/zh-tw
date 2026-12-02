@@ -1,3 +1,4 @@
+import { onActivityTick } from './lib/activity'
 import { useEffect, useState } from 'react'
 import { update, useStore, getState } from './lib/store'
 import { today } from './lib/date'
@@ -47,27 +48,25 @@ function useHashRoute() {
   return parts
 }
 
-// Đếm thời gian học THỰC TẾ: chỉ tính khi tab đang mở và có thao tác trong 90 giây gần nhất
+// Đếm thời gian học THỰC TẾ: chỉ tính giây đang học thật (tab đang chọn, có thao tác học trong 15 giây gần nhất,
+// hoặc đang nói/nghe). Chỉ lướt, rời tab hay treo máy → không tính. Gom 5 giây mới ghi 1 lần.
 function useActiveTime(module) {
   useEffect(() => {
     if (!module) return
-    let last = Date.now()
-    const mark = () => (last = Date.now())
-    const evs = ['keydown', 'mousedown', 'mousemove', 'touchstart']
-    evs.forEach((e) => window.addEventListener(e, mark, { passive: true }))
-    const t = setInterval(() => {
-      if (document.visibilityState !== 'visible' || Date.now() - last > 90000) return
+    let acc = 0
+    const flush = () => {
+      if (!acc) return
+      const add = acc
+      acc = 0
       update((s) => {
         const d = today()
         const rec = s.time[d] || (s.time[d] = { total: 0 })
-        rec.total = (rec.total || 0) + 5
-        rec[module] = (rec[module] || 0) + 5
+        rec.total = (rec.total || 0) + add
+        rec[module] = (rec[module] || 0) + add
       })
-    }, 5000)
-    return () => {
-      clearInterval(t)
-      evs.forEach((e) => window.removeEventListener(e, mark))
     }
+    const off = onActivityTick((a) => { if (a && ++acc >= 5) flush() })
+    return () => { off(); flush() }
   }, [module])
 }
 
