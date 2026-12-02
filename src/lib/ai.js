@@ -528,7 +528,8 @@ export function enrichChunk({ en, vi }) {
   return askJson(
     `You are a Taiwan Mandarin vocabulary coach for spoken language. ${LEARNER} Return JSON only. All Chinese in Traditional characters.`,
     `Word/chunk: "${en}" (Vietnamese: ${vi || '?'})
-Return JSON: {"syn": ["1-3 near-synonyms used in Taiwan"], "ant": ["0-2 opposites, empty if none"], "rel": ["2-3 related words / common collocations"], "ex": ["2 short, simple natural sentences a student in Taiwan would SAY in daily life or in a lab, using the chunk"]}`
+Return JSON: {"syn": ["1-3 near-synonyms used in Taiwan"], "ant": ["0-2 opposites, empty if none"], "rel": ["2-3 related words / common collocations"], "ex": ["2 short, simple natural sentences a student in Taiwan would SAY in daily life or in a lab, using the chunk"],
+ "vi": {"<each syn/ant/rel item exactly as written>": "nghĩa tiếng Việt ngắn, đúng ngữ cảnh"}, "ex_vi": ["bản dịch tiếng Việt tự nhiên của từng câu ex, cùng thứ tự"]}`
   )
 }
 

@@ -32,3 +32,18 @@ export function SentenceVi({ en, vi, ctx = '', className = '' }) {
     </div>
   )
 }
+
+// Nghĩa tiếng Việt NGẮN cạnh một từ/cụm (đồng nghĩa, liên quan…): dùng nghĩa có sẵn, nếu không thì dịch nhanh (có cache)
+export function WordVi({ en, vi, className = '' }) {
+  const [res, setRes] = useState(() => vi || cachedTranslation(en)?.vi || '')
+  useEffect(() => {
+    if (vi) { setRes(vi); return }
+    let alive = true
+    const c = cachedTranslation(en)
+    if (c) setRes(c.vi)
+    else translateText(en).then((r) => alive && r && setRes(r.vi))
+    return () => { alive = false }
+  }, [en, vi])
+  if (!res || res.trim().toLowerCase() === en.trim().toLowerCase()) return null
+  return <span data-no-lookup className={`text-xs opacity-70 ${className}`}>· {res}</span>
+}

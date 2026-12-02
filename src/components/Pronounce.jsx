@@ -9,6 +9,7 @@ import { useStore, update } from '../lib/store'
 import { today, addDays } from '../lib/date'
 import { seedVocab, recordSpoken, vocabId, isDue } from '../lib/srs'
 import { useSpeechRecognition, stopSpeaking } from '../lib/speech'
+import { WordVi } from './SentenceVi'
 import { useHotkeys } from '../lib/hotkeys'
 import { normalize } from '../lib/text'
 import { Zh } from './Zh'
@@ -151,7 +152,7 @@ export function LookupCard({ word, context = '' }) {
                       {d.ex && <Example en={d.ex} />}
                     </div>
                   ))}
-                  {m.synonyms.length > 0 && <div className="mt-1 text-xs text-slate-500">≈ {m.synonyms.join(', ')}</div>}
+                  {m.synonyms.length > 0 && <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-slate-500">≈ {m.synonyms.map((x) => <span key={x}>{x} <WordVi en={x} /></span>)}</div>}
                 </div>
               ))}
             </>

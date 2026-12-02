@@ -7,14 +7,15 @@ import { speak } from '../lib/speech'
 import { Elapsed } from './Elapsed'
 import { Zh } from './Zh'
 import { aiEnabled, enrichChunk } from '../lib/ai'
+import { SentenceVi, WordVi } from './SentenceVi'
 
-function Row({ label, items, color }) {
+function Row({ label, items, color, vi = {} }) {
   if (!items?.length) return null
   return (
     <div className="flex flex-wrap items-baseline gap-1.5 text-sm">
       <span className="w-20 shrink-0 text-xs font-semibold text-slate-500">{label}</span>
       {items.map((x) => (
-        <button key={x} onClick={() => speak(x)} className={`rounded-md px-2 py-0.5 ${color}`} title="Bấm để nghe"><Zh text={x} simp={false} /></button>
+        <button key={x} onClick={() => speak(x)} className={`rounded-md px-2 py-0.5 text-left ${color}`} title="Bấm để nghe"><Zh text={x} simp={false} /> <WordVi en={x} vi={vi[x]} /></button>
       ))}
     </div>
   )
@@ -31,7 +32,7 @@ export function ChunkCluster({ en, vi, compact = false }) {
     setErr('')
     try {
       const r = await enrichChunk({ en, vi })
-      update((s) => { s.enrich[vocabId(en)] = { syn: r.syn || [], ant: r.ant || [], rel: r.rel || [], ex: r.ex || [] } })
+      update((s) => { s.enrich[vocabId(en)] = { syn: r.syn || [], ant: r.ant || [], rel: r.rel || [], ex: r.ex || [], vi: r.vi || {}, exVi: r.ex_vi || [] } })
     } catch (e) {
       setErr(String(e.message || e))
     }
@@ -46,14 +47,15 @@ export function ChunkCluster({ en, vi, compact = false }) {
       </div>
       {data ? (
         <>
-          <Row label="Gần nghĩa" items={data.syn} color="bg-emerald-50 text-emerald-800" />
-          <Row label="Trái nghĩa" items={data.ant} color="bg-rose-50 text-rose-700" />
-          <Row label="Liên quan" items={data.rel} color="bg-sky-50 text-sky-800" />
+          <Row label="Gần nghĩa" vi={data.vi} items={data.syn} color="bg-emerald-50 text-emerald-800" />
+          <Row label="Trái nghĩa" vi={data.vi} items={data.ant} color="bg-rose-50 text-rose-700" />
+          <Row label="Liên quan" vi={data.vi} items={data.rel} color="bg-sky-50 text-sky-800" />
           {data.ex?.length > 0 && (
             <div className="space-y-0.5 pt-1">
-              {data.ex.map((x) => (
+              {data.ex.map((x, i) => (
                 <div key={x} className="text-sm text-slate-700">
                   <button onClick={() => speak(x)} className="mr-1 text-slate-400 hover:text-indigo-600">🔈</button><Zh text={x} />
+                  <SentenceVi en={x} vi={data.exVi?.[i]} ctx={en} className="!text-xs ml-5" />
                 </div>
               ))}
             </div>

@@ -28,3 +28,4 @@ Riêng chữ Hán (luyện viết) có lịch Leitner riêng trong `state.hanzi`
 - Giao diện và phần giải thích viết bằng tiếng Việt. Nội dung học dùng chữ phồn thể và từ ngữ Đài Loan (捷運, 計程車, 便利商店…), tuyệt đối không dùng giản thể.
 - Trọng tâm là nghe và nói phản xạ. Giữ nguyên phần đã có khi thêm tính năng. Giao diện responsive, có phím tắt.
 - **Mọi chỗ có nói (mic) đều phải có ô GÕ thay thế** — không phải lúc nào cũng nói được. `LiveTranscript` đã tự kèm ô gõ (gọi cùng hàm chấm `onFinal` của `useMic`, có nút ✍️ viết tay); chỉ đặt `type={false}` khi màn hình đã có ô gõ riêng.
+- **Mọi từ/cụm/câu tiếng Trung hiển thị (gần nghĩa, liên quan, ví dụ, gợi ý…) phải kèm nghĩa tiếng Việt ngay bên cạnh**: dùng `WordVi` (từ/cụm) hoặc `SentenceVi` (câu) trong `src/components/SentenceVi.jsx`; khi AI tạo nội dung, yêu cầu trả kèm nghĩa Việt.
