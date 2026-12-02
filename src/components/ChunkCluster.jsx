@@ -23,7 +23,8 @@ function Row({ label, items, color, vi = {} }) {
 
 export function ChunkCluster({ en, vi, compact = false }) {
   const ai = useStore((s) => s.enrich)
-  const data = getEnrich(en, ai)
+  const mine = ai?.[vocabId(en)]
+  const data = mine?.vi ? mine : getEnrich(en, ai)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
 
@@ -44,6 +45,7 @@ export function ChunkCluster({ en, vi, compact = false }) {
       <div className="flex items-center gap-2">
         <button onClick={() => speak(en)} className="font-semibold text-indigo-700">🔈 <Zh text={en} simp={false} /></button>
         {vi && <span className="text-sm text-slate-500">· {vi}</span>}
+        {data && aiEnabled() && <button className="ml-auto text-xs text-indigo-500 hover:underline" onClick={expand} disabled={loading} title="AI viết lại đồng nghĩa, ví dụ và nghĩa tiếng Việt theo ngữ cảnh">{loading ? <>Đang tạo…<Elapsed /></> : '✨ AI làm lại'}</button>}
       </div>
       {data ? (
         <>
